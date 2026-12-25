@@ -1,17 +1,24 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { useState, useEffect, useId } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import useAuthMotion from '@/hooks/useAuthMotion';
 import { Mail, Lock, School, Building2, Briefcase, Eye, EyeOff, ArrowRight, Check, Rocket, Globe, Shield, Star, Award, Zap, User, Target } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { apiFetch, initCsrfCookie } from '@/lib/api';
 import { toast } from 'react-hot-toast';
 
 type UserRole = 'student' | 'company';
 
-export default function RegisterForm() {
-  const [role, setRole] = useState<UserRole>('student');
+export default function RegisterForm({initialCompany = false}: {initialCompany?: boolean}) {
+  const [destination, setDestination] = useState('');
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const id = query.get('offre');
+    if (id && /^\d+$/.test(id)) setDestination('?offre=' + id);
+    if (query.has('error')) toast.error('La connexion a échoué. Vérifiez votre compte ou réessayez.');
+  }, []);
+  const [role, setRole] = useState<UserRole>(initialCompany ? 'company' : 'student');
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '',
@@ -27,36 +34,8 @@ export default function RegisterForm() {
   });
   const [validFields, setValidFields] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const router = useRouter();
 
-  // Mouse tracking for effects
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [cursorGlowOpacity, setCursorGlowOpacity] = useState(0);
-
-  // Parallax effect for right side
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const smoothX = useSpring(mouseX, { damping: 50, stiffness: 400 });
-  const smoothY = useSpring(mouseY, { damping: 50, stiffness: 400 });
-  const parallaxX = useTransform(smoothX, [0, typeof window !== 'undefined' ? window.innerWidth : 1000], [-30, 30]);
-  const parallaxY = useTransform(smoothY, [0, typeof window !== 'undefined' ? window.innerHeight : 1000], [-30, 30]);
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      setMousePosition({ x: e.clientX, y: e.clientY });
-      mouseX.set(e.clientX);
-      mouseY.set(e.clientY);
-      setCursorGlowOpacity(1);
-    };
-    const handleMouseLeave = () => setCursorGlowOpacity(0);
-    
-    window.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseleave', handleMouseLeave);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseleave', handleMouseLeave);
-    };
-  }, [mouseX, mouseY]);
+  const { cursorGlowOpacity, background, parallaxX, parallaxY } = useAuthMotion();
 
   const handleBlur = (field: string, value: string) => {
     if (value.trim()) setValidFields(prev => new Set(prev).add(field));
@@ -73,6 +52,7 @@ export default function RegisterForm() {
     if (role === 'company' && (!formData.companyName || !formData.sector)) return toast.error('Veuillez remplir tous les champs obligatoires');
     if (role === 'company' && !formData.document) return toast.error('Veuillez uploader votre document juridique (RC, ICE, etc.)');
     
+    if (role === 'company' && formData.document && formData.document.size > 5 * 1024 * 1024) return toast.error('Choisissez un document de 5 Mo maximum.');
     setIsSubmitting(true);
     
     try {
@@ -93,7 +73,7 @@ export default function RegisterForm() {
       }
 
       // Initialiser le CSRF token pour Laravel Sanctum SPA avant la requête POST
-      await initCsrfCookie();
+      if (!(await initCsrfCookie()).ok) throw new Error();
 
       const response = await apiFetch('/register', {
         method: 'POST',
@@ -104,24 +84,20 @@ export default function RegisterForm() {
       const data = await response.json();
 
       if (response.ok) {
-        if (data.access_token) {
-          document.cookie = `token=${data.access_token}; path=/`;
-          document.cookie = `userRole=${role === 'student' ? 'etudiant' : 'entreprise'}; path=/`;
-          document.cookie = `userName=${role === 'student' ? `${formData.firstName} ${formData.lastName}` : formData.companyName}; path=/`;
-        }
-        if (role === 'company') {
-          toast.success("Compte créé avec succès. Votre compte est en attente de validation par l'administration.");
-          router.push('/entreprise/dashboard');
-        } else {
-          router.push('/etudiant/dashboard');
-        }
+        const { role: backendRole, nom } = data.user;
+        document.cookie = 'userRole=' + backendRole + '; Path=/; SameSite=Lax';
+        document.cookie = 'userName=' + encodeURIComponent(nom) + '; Path=/; SameSite=Lax';
+        const offer = new URLSearchParams(window.location.search).get('offre');
+        window.location.assign(backendRole === 'etudiant' && offer && /^\d+$/.test(offer)
+          ? '/etudiant/offres/' + offer
+          : '/' + backendRole + '/dashboard');
       } else {
         toast.error(data.message || 'Erreur lors de l\'inscription');
         console.error('Validation errors:', data.errors);
       }
     } catch (error) {
       console.error('Registration error:', error);
-      toast.error('Erreur de connexion au serveur backend (Assure-toi que Laravel tourne sur le port 8000)');
+      toast.error('Erreur de connexion au serveur backend');
     } finally {
       setIsSubmitting(false);
     }
@@ -134,12 +110,12 @@ export default function RegisterForm() {
         className="pointer-events-none fixed inset-0 z-50 transition-opacity duration-300 mix-blend-multiply"
         style={{
           opacity: cursorGlowOpacity,
-          background: `radial-gradient(600px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(86,68,208, 0.05), transparent 40%)`
+          background,
         }}
       />
 
       {/* LEFT SIDE - SCROLLABLE FORM */}
-      <div className="w-full lg:w-[45%] h-screen overflow-y-auto flex flex-col px-8 sm:px-16 lg:px-24 py-12 relative z-10 bg-white/40 backdrop-blur-3xl shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-white/50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
+      <div className="w-full lg:w-[45%] h-screen supports-[height:100dvh]:h-[100dvh] overflow-y-auto flex flex-col px-6 sm:px-16 lg:px-[clamp(2.5rem,5vw,6rem)] py-12 relative z-10 bg-white/40 backdrop-blur-3xl shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-white/50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
         
         {/* Subtle Background Elements */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-0 w-full lg:w-[45%]">
@@ -214,7 +190,7 @@ export default function RegisterForm() {
             />
             <button
               type="button"
-              onClick={() => setRole('student')}
+              aria-pressed={role === 'student'} onClick={() => setRole('student')}
               className={`flex-1 py-3 text-xs font-bold tracking-wider uppercase z-10 rounded-lg transition-colors duration-300 flex items-center justify-center gap-2 ${
                 role === 'student' ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
               }`}
@@ -224,7 +200,7 @@ export default function RegisterForm() {
             </button>
             <button
               type="button"
-              onClick={() => setRole('company')}
+              aria-pressed={role === 'company'} onClick={() => setRole('company')}
               className={`flex-1 py-3 text-xs font-bold tracking-wider uppercase z-10 rounded-lg transition-colors duration-300 flex items-center justify-center gap-2 ${
                 role === 'company' ? 'text-secondary' : 'text-on-surface-variant hover:text-on-surface'
               }`}
@@ -352,12 +328,12 @@ export default function RegisterForm() {
 
                   {/* Document Upload */}
                   <div className="relative group">
-                    <label className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
+                    <label htmlFor="document" className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
                       Document Juridique <span className="text-error">*</span>
                     </label>
                     <div className="relative">
                       <input
-                        type="file"
+                        id="document" type="file"
                         accept=".pdf,.jpg,.jpeg,.png"
                         onChange={(e) => {
                           const file = e.target.files ? e.target.files[0] : null;
@@ -389,13 +365,14 @@ export default function RegisterForm() {
               transition={{ delay: 0.3, duration: 0.6 }}
               className="relative group"
             >
-              <label className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
+              <label htmlFor="password" className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
                 Mot de passe
               </label>
               <div className="relative">
                 <Lock className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50 transition-colors duration-300 ${role === 'student' ? 'group-focus-within:text-primary' : 'group-focus-within:text-secondary'}`} />
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  id="password" autoComplete="new-password"
+                    type={showPassword ? 'text' : 'password'}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   onBlur={(e) => handleBlur('password', e.target.value)}
@@ -409,7 +386,8 @@ export default function RegisterForm() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={showPassword}
+                    onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50 hover:text-on-surface transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -446,11 +424,11 @@ export default function RegisterForm() {
               </div>
               <label htmlFor="terms" className="text-sm text-on-surface-variant cursor-pointer leading-tight font-medium">
                 J'accepte les{' '}
-                <Link href="#" className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary hover:text-primary-container' : 'text-secondary hover:text-secondary-container'}`}>
+                <Link href="/informations#utilisation" target="_blank" rel="noopener" className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary hover:text-primary-container' : 'text-secondary hover:text-secondary-container'}`}>
                   Conditions Générales
                 </Link>{' '}
                 et la{' '}
-                <Link href="#" className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary hover:text-primary-container' : 'text-secondary hover:text-secondary-container'}`}>
+                <Link href="/informations#confidentialite" target="_blank" rel="noopener" className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary hover:text-primary-container' : 'text-secondary hover:text-secondary-container'}`}>
                   Politique de Confidentialité
                 </Link>
                 .
@@ -501,7 +479,7 @@ export default function RegisterForm() {
 
           {/* Social Login (LinkedIn) */}
           <AnimatePresence mode="wait">
-            {role === 'student' && (
+            {role === 'student' && process.env.NEXT_PUBLIC_GOOGLE_ENABLED === 'true' && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -545,7 +523,7 @@ export default function RegisterForm() {
             className="mt-6 pb-8 text-center text-sm text-on-surface-variant font-medium"
           >
             Déjà un compte ?{' '}
-            <Link href="/login" className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary' : 'text-secondary'}`}>
+            <Link href={"/login" + destination} className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary' : 'text-secondary'}`}>
               Connectez-vous
             </Link>
           </motion.p>
@@ -723,11 +701,12 @@ function InputField({
     primary: 'text-primary ring-primary/30 border-primary/50 shadow-[0_0_0_1px_rgba(165,59,34,0.2)]',
     secondary: 'text-secondary ring-secondary/30 border-secondary/50 shadow-[0_0_0_1px_rgba(86,68,208,0.2)]'
   };
+  const fieldId = useId();
   const activeColor = colorMap[accentColor as keyof typeof colorMap];
 
   return (
     <div className="relative group">
-      <label className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
+      <label htmlFor={fieldId} className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
         {label}
       </label>
       <div className="relative">
@@ -737,7 +716,7 @@ function InputField({
           </div>
         )}
         <input
-          type={type}
+          id={fieldId} type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={(e) => { onBlur(e.target.value); setIsFocused(false); }}
@@ -776,15 +755,16 @@ function SelectField({
     primary: 'text-primary ring-primary/30 border-primary/50 shadow-[0_0_0_1px_rgba(165,59,34,0.2)]',
     secondary: 'text-secondary ring-secondary/30 border-secondary/50 shadow-[0_0_0_1px_rgba(86,68,208,0.2)]'
   };
+  const fieldId = useId();
   const activeColor = colorMap[accentColor as keyof typeof colorMap];
 
   return (
     <div className="relative group">
-      <label className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
+      <label htmlFor={fieldId} className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
         {label}
       </label>
       <div className="relative">
-        <select
+        <select id={fieldId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setIsFocused(true)}

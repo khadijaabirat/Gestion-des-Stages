@@ -1,26 +1,28 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import styles from './Features.module.css';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Zap, Building2, MapPin, Clock } from 'lucide-react';
 
-const FALLBACK_BGS = [
-  "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&q=80&w=800",
-  "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=800"
-];
+import { subjectFor } from '@/lib/imagery';
+import Avatar from '@/components/ui/Avatar';
 
-const COLORS = ['FF7E5F', '5644D0', '00C9FF', '92FE9D', 'F5576C', '4FACFE'];
+function followPointer({ pointerType, currentTarget, clientX, clientY }: React.PointerEvent<HTMLDivElement>) {
+  if (pointerType !== 'mouse') return;
+  // Use percentages to keep the light under the pointer during the hover scale.
+  const rect = currentTarget.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  currentTarget.style.setProperty('--px', ((clientX - rect.left) / rect.width) * 100 + '%');
+  currentTarget.style.setProperty('--py', ((clientY - rect.top) / rect.height) * 100 + '%');
+}
 
-export default function FeaturedOpportunities({ offres: dynamicOffres }: { offres?: any[] }) {
+export default function FeaturedOpportunities({ offres: dynamicOffres, total = 0 }: { offres?: any[]; total?: number }) {
+  const reduced = useReducedMotion();
+  const catalogueLabel = total === 1
+    ? 'Voir l’offre'
+    : total > 1 ? `Voir les ${total} offres` : 'Voir les offres';
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -52,16 +54,16 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
           <p className="text-lg text-on-surface-variant max-w-xl">Découvrez les meilleures offres de stage du moment et postulez en un clic.</p>
         </motion.div>
         
-        <Link href="/offres">
-          <motion.button
+        <Link href="/offres" className="hidden md:block shrink-0 rounded-full">
+          <motion.span
             variants={itemVariants}
-            className="hidden md:flex items-center gap-2 px-6 py-3 rounded-full border-2 border-outline-variant/30 text-on-surface font-bold text-sm hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 group"
+            className="hidden md:flex items-center gap-2 px-6 py-3 rounded-full border border-outline-variant/40 text-on-surface font-bold text-sm hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 group"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
-            Explorer toutes les offres
+            {catalogueLabel}
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </motion.button>
+          </motion.span>
         </Link>
       </motion.div>
 
@@ -70,7 +72,7 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
         whileInView="visible"
         viewport={{ once: true, margin: "-100px" }}
         variants={containerVariants}
-        className="grid grid-cols-1 md:grid-cols-12 gap-6"
+        className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6"
       >
         {dynamicOffres && dynamicOffres.length > 0 ? (
           dynamicOffres.slice(0, 6).map((offre, index) => {
@@ -78,28 +80,27 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
             if (index === 0 || index === 5) colSpan = "md:col-span-8";
             const isLarge = index === 0 || index === 5;
 
-            const fallbackBg = FALLBACK_BGS[index % FALLBACK_BGS.length];
-            const fallbackColor = COLORS[index % COLORS.length];
-            const logoUrl = offre.logo ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${offre.logo}` : `https://ui-avatars.com/api/?name=${encodeURIComponent(offre.entreprise || 'E')}&background=${fallbackColor}&color=fff&size=128&bold=true`;
+            const fallbackBg = '/photos/' + subjectFor(offre.titre) + '.webp';
 
             return isLarge ? (
               <motion.div
                 key={offre.id}
                 variants={itemVariants}
-                className={`${colSpan} glass-panel rounded-[2rem] overflow-hidden group relative cursor-pointer min-h-[360px] shadow-lg hover:shadow-2xl transition-shadow duration-500`}
-                whileHover={{ scale: 1.02, y: -5 }}
+                onPointerMove={reduced ? undefined : followPointer}
+                className={`${colSpan} ${styles.opportunity} min-w-0 glass-panel offer-spotlight offer-feature rounded-[2rem] overflow-hidden group relative cursor-pointer min-h-[360px] shadow-lg hover:shadow-2xl transition-shadow duration-500`}
+                whileHover={reduced ? undefined : { scale: 1.012, y: -5 }}
               >
                 <Link href={`/offres/${offre.id}`} className="block w-full h-full relative">
                   <Image
-                    src={fallbackBg}
-                    alt={offre.entreprise || 'Entreprise'}
+                    src={fallbackBg} unoptimized loading="lazy" decoding="async"
+                    alt=""
                     fill
-                    className="object-cover group-hover:scale-110 transition-transform duration-1000"
+                    className="object-cover group-hover:scale-110 transition-transform duration-1000 ease-out"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent opacity-90 group-hover:opacity-100 transition-opacity duration-500" />
+                  <div className={styles.photoShade} />
                   
                   <div className="absolute top-6 right-6 z-10 flex gap-2">
-                    {offre.tags?.map((tag: string, i: number) => (
+                    {offre.tags?.slice(0,3).map((tag: string, i: number) => (
                       <span key={i} className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-mono font-bold text-white shadow-sm border border-white/20">
                         {tag}
                       </span>
@@ -107,19 +108,19 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
                   </div>
 
                   <div className="absolute top-6 left-6 z-10 w-16 h-16 rounded-2xl overflow-hidden border-2 border-white/20 shadow-xl bg-white/10 backdrop-blur-md">
-                     <img src={logoUrl} alt={offre.entreprise} className="w-full h-full object-cover" />
+                     <Avatar name={offre.entreprise} photo={offre.logo} className="w-full h-full object-cover" />
                   </div>
 
                   <div className="absolute bottom-0 left-0 p-8 w-full flex justify-between items-end z-10">
                     <motion.div className="text-white w-full">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/90 backdrop-blur-md text-[10px] font-black uppercase tracking-wider mb-4 border border-white/20 shadow-lg">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#923522]/90 backdrop-blur-md text-[10px] font-black uppercase tracking-wider mb-4 border border-white/20 shadow-lg">
                         <Zap className="w-3 h-3 text-white" /> Live
                       </div>
-                      <h3 className="font-heading text-3xl font-black leading-tight mb-4 drop-shadow-md">{offre.titre}</h3>
-                      <div className="flex flex-wrap items-center gap-5 text-sm font-medium opacity-90">
+                      <h3 className="font-heading text-2xl lg:text-3xl font-extrabold leading-tight mb-4 drop-shadow-md break-words">{offre.titre}</h3>
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-white/95">
                         <span className="flex items-center gap-1.5"><Building2 className="w-4 h-4" /> {offre.entreprise}</span>
                         <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4" /> {offre.localisation || 'Remote'}</span>
-                        <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" /> {offre.duree || 'Non spécifiée'}</span>
+                        <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" /> {Number(offre.duree) > 0 ? offre.duree + ' mois' : offre.duree || 'Non spécifiée'}</span>
                       </div>
                     </motion.div>
                   </div>
@@ -129,23 +130,26 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
               <motion.div
                 key={offre.id}
                 variants={itemVariants}
-                className={`${colSpan} glass-panel rounded-[2rem] p-0 flex flex-col justify-between cursor-pointer min-h-[360px] group relative overflow-hidden transition-all duration-500 hover:border-primary/50 hover:shadow-[0_20px_40px_rgba(var(--primary-rgb),0.1)] bg-surface-container-lowest`}
-                whileHover={{ scale: 1.02, y: -5 }}
+                onPointerMove={reduced ? undefined : followPointer}
+                className={`${colSpan} ${styles.opportunity} min-w-0 glass-panel offer-spotlight rounded-[2rem] p-0 flex flex-col justify-between cursor-pointer min-h-[360px] group relative overflow-hidden transition-[border-color,box-shadow] duration-500 hover:border-primary/50 hover:shadow-[0_20px_40px_rgba(var(--primary-rgb),0.1)] bg-surface-container-lowest`}
+                whileHover={reduced ? undefined : { scale: 1.012, y: -5 }}
               >
                 <Link href={`/offres/${offre.id}`} className="flex flex-col h-full relative z-10 w-full">
                   {/* Top Image Half */}
-                  <div className="relative w-full h-40 overflow-hidden">
-                    <Image
-                      src={fallbackBg}
-                      alt={offre.entreprise || 'Entreprise'}
-                      fill
-                      className="object-cover group-hover:scale-110 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/40 to-transparent" />
+                  <div className="relative w-full h-40 shrink-0">
+                    <div className="absolute inset-0 overflow-hidden">
+                      <Image
+                        src={fallbackBg} unoptimized loading="lazy" decoding="async"
+                        alt=""
+                        fill
+                        className="object-cover group-hover:scale-110 transition-transform duration-700"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-background/10 to-transparent" />
+                    </div>
                     
-                    <div className="absolute top-4 right-4 flex gap-2">
+                    <div className="absolute top-4 right-4 left-4 flex flex-wrap justify-end gap-2">
                       {offre.tags?.slice(0, 2).map((tag: string, i: number) => (
-                        <span key={i} className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md text-white border border-white/20 shadow-sm">
+                        <span key={i} className="text-[10px] font-mono font-bold truncate px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white border border-white/20 shadow-sm">
                           {tag}
                         </span>
                       ))}
@@ -153,19 +157,19 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
 
                     {/* Logo hovering over the edge */}
                     <div className="absolute -bottom-5 left-6 w-14 h-14 rounded-xl border-4 border-background flex items-center justify-center overflow-hidden bg-white shadow-xl z-20 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-500">
-                      <img src={logoUrl} alt={offre.entreprise} className="w-full h-full object-cover" />
+                      <Avatar name={offre.entreprise} photo={offre.logo} className="w-full h-full object-cover" />
                     </div>
                   </div>
 
                   {/* Content Half */}
                   <div className="p-6 pt-8 flex-grow flex flex-col justify-between relative z-10">
-                    <h3 className="font-heading text-xl font-bold text-on-background mb-4 leading-tight group-hover:text-primary transition-colors duration-300 line-clamp-2">
+                    <h3 className="font-heading text-xl font-bold text-on-background mb-4 leading-tight group-hover:text-[var(--coral-ink)] transition-colors duration-300 line-clamp-2">
                       {offre.titre}
                     </h3>
                     <div className="space-y-2.5 text-sm text-on-surface-variant font-medium mt-auto">
                       <p className="flex items-center gap-2"><Building2 className="w-4 h-4 text-primary/60" /> {offre.entreprise}</p>
                       <p className="flex items-center gap-2"><MapPin className="w-4 h-4 text-primary/60" /> {offre.localisation || 'À distance'}</p>
-                      <p className="flex items-center gap-2"><Clock className="w-4 h-4 text-primary/60" /> {offre.duree || 'Non spécifiée'}</p>
+                      <p className="flex items-center gap-2"><Clock className="w-4 h-4 text-primary/60" /> {Number(offre.duree) > 0 ? offre.duree + ' mois' : offre.duree || 'Non spécifiée'}</p>
                     </div>
                   </div>
                 </Link>
@@ -173,7 +177,7 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
             );
           })
         ) : (
-          <div className="col-span-12 text-center py-20 glass-panel rounded-[2rem]">
+          <div className="md:col-span-12 text-center py-20 glass-panel rounded-[2rem]">
             <p className="text-on-surface-variant font-mono font-bold">Aucune offre à la une pour le moment.</p>
           </div>
         )}
@@ -181,10 +185,10 @@ export default function FeaturedOpportunities({ offres: dynamicOffres }: { offre
 
       <motion.div className="mt-10 flex justify-center md:hidden" variants={itemVariants}>
         <Link href="/offres">
-          <button className="text-white font-bold text-sm items-center gap-2 px-8 py-4 rounded-full bg-primary hover:bg-primary/90 shadow-lg shadow-primary/30 transition-all flex active:scale-95">
-            Explorer toutes les offres
+          <span className="text-white font-bold text-sm items-center gap-2 px-8 py-4 rounded-full bg-primary hover:bg-primary/90 shadow-lg shadow-primary/30 transition-all flex active:scale-95">
+            {catalogueLabel}
             <ArrowRight className="w-4 h-4" />
-          </button>
+          </span>
         </Link>
       </motion.div>
     </section>

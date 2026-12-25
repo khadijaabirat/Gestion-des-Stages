@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import AdminProfileContent from '@/components/admin/profile/AdminProfileContent';
 
 export const metadata: Metadata = {
-  title: 'Profil Administrateur - StageConnect',
+  title: 'Profil Administrateur - NexusIntern',
   description: 'Gérez votre compte administrateur sur StageConnect',
 };
 

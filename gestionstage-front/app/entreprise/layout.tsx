@@ -2,7 +2,7 @@
 
 import UnifiedLayout from '@/components/shared/layout/UnifiedLayout';
 import { useState, useEffect } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getAvatarUrl } from '@/lib/api';
 
 export default function EntrepriseLayout({
   children,
@@ -31,11 +31,7 @@ export default function EntrepriseLayout({
       role="entreprise" 
       userName={user?.nom || 'Entreprise'} 
       userRoleLabel="Espace Recruteur"
-      userAvatar={
-        user?.photo 
-          ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${user.photo}` 
-          : `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.nom || 'E')}&background=2563eb&color=fff`
-      }
+      userAvatar={getAvatarUrl(user?.nom || 'Entreprise', user?.photo)}
     >
       {children}
     </UnifiedLayout>

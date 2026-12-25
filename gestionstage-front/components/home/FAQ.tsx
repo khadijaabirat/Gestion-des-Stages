@@ -7,7 +7,7 @@ import { ChevronDown, HelpCircle } from 'lucide-react';
 const faqs = [
   {
     question: "Comment fonctionne le système de mise en relation ?",
-    answer: "Notre plateforme analyse votre profil, vos compétences et vos préférences pour vous proposer les offres de stage les plus pertinentes. Les entreprises reçoivent également des recommandations basées sur leurs critères de recherche, garantissant un match parfait."
+    answer: "Recherchez un métier, une ville ou une entreprise dans le catalogue. Ouvrez une offre pour découvrir les missions et sélectionnez votre CV pour candidater."
   },
   {
     question: "L'inscription est-elle gratuite pour les étudiants ?",
@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     question: "Comment se déroule la signature des conventions ?",
-    answer: "Tout se fait en ligne ! Une fois votre candidature acceptée, la convention de stage est générée automatiquement. Elle peut être signée électroniquement de manière légale et sécurisée par vous, l'entreprise et votre école."
+    answer: "Après acceptation de votre candidature, l’entreprise peut générer la convention. La signature électronique dépend de la configuration du service. Consultez votre espace Candidatures pour suivre son état."
   },
   {
     question: "Puis-je utiliser NexusIntern sur mon téléphone ?",
@@ -37,7 +37,7 @@ const FAQItem = ({ faq, index, isOpen, toggleOpen }: { faq: any, index: number, 
       className="mb-4"
     >
       <button
-        onClick={toggleOpen}
+        type="button" aria-expanded={isOpen} aria-controls={isOpen ? "answer-"+index : undefined} onClick={toggleOpen}
         className={`w-full text-left px-6 py-5 rounded-2xl glass-panel border transition-all duration-300 flex items-center justify-between group ${
           isOpen 
             ? 'border-primary/50 shadow-[0_10px_30px_rgba(255,126,95,0.1)]' 
@@ -54,7 +54,7 @@ const FAQItem = ({ faq, index, isOpen, toggleOpen }: { faq: any, index: number, 
       
       <AnimatePresence>
         {isOpen && (
-          <motion.div
+          <motion.div id={"answer-"+index}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -90,14 +90,14 @@ export default function FAQ() {
           <span className="text-sm font-bold tracking-wide uppercase text-on-surface-variant">Support & Aide</span>
         </motion.div>
         
-        <motion.h2
+        <motion.h1
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           className="font-heading text-4xl md:text-5xl text-on-background font-black mb-6 tracking-tight"
         >
           Questions <span className="text-transparent bg-clip-text bg-gradient-to-r from-secondary to-primary">Fréquentes</span>
-        </motion.h2>
+        </motion.h1>
         
         <motion.p
           initial={{ opacity: 0, y: 30 }}

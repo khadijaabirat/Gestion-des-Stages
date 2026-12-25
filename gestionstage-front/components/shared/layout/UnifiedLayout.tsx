@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import UnifiedSidebar, { UserRole } from '../navigation/UnifiedSidebar';
 import UnifiedTopNavbar from '../navigation/UnifiedTopNavbar';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 interface UnifiedLayoutProps {
   children: React.ReactNode;
@@ -22,6 +22,7 @@ export default function UnifiedLayout({
 }: UnifiedLayoutProps) {
   const pathname = usePathname();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const closeSidebar = useCallback(() => setIsMobileSidebarOpen(false), []);
   const glowRef = useRef<HTMLDivElement>(null);
 
   // Cursor glow — direct DOM manipulation, zero React re-renders
@@ -48,12 +49,20 @@ export default function UnifiedLayout({
   const getPageTitle = (path: string) => {
     const parts = path.split('/').filter(Boolean);
     if (parts.length <= 1) return 'Tableau de bord';
-    const lastPart = parts[parts.length - 1];
-    return lastPart.charAt(0).toUpperCase() + lastPart.slice(1).replace(/-/g, ' ');
+    const labels: Record<string, string> = {
+      dashboard: 'Tableau de bord', messages: 'Messagerie', applications: 'Candidatures',
+      offres: 'Offres de stage', opportunities: 'Offres de stage', offers: 'Offres de stage',
+      profile: 'Profil', users: 'Utilisateurs', skills: 'Compétences', entreprises: 'Entreprises',
+      cv: 'CV et portfolio', candidates: 'Candidatures', notifications: 'Notifications',
+      confirmation: 'Confirmation', create: 'Créer une offre', candidatures: 'Candidatures'
+    };
+    const last = parts[parts.length - 1];
+    if (/^\d+$/.test(last)) return parts.includes('profile') ? 'Profil' : 'Détail de l’offre';
+    return labels[last] || 'Tableau de bord';
   };
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-surface text-on-surface flex">
+    <div className="min-h-screen relative overflow-x-clip bg-surface text-on-surface flex">
 
       {/* Cursor glow — CSS only, zero re-render */}
       <div
@@ -82,10 +91,10 @@ export default function UnifiedLayout({
         role={role} 
         activePath={pathname || `/${role}/dashboard`} 
         isMobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onCloseMobile={closeSidebar}
       />
 
-      <div className="flex-1 flex flex-col min-h-screen w-full relative z-10">
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen w-full relative z-10">
         <UnifiedTopNavbar 
           role={role}
           userName={userName}
@@ -95,9 +104,9 @@ export default function UnifiedLayout({
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
         />
         
-        <main className="flex-1 w-full pb-20 md:pb-8">
+        <div className="flex-1 min-w-0 w-full pb-20 md:pb-8">
           {children}
-        </main>
+        </div>
       </div>
     </div>
   );

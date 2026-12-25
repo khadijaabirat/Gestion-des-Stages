@@ -34,14 +34,6 @@ export default function EntrepriseDashboardContent() {
   return (
     <div className="h-full w-full relative overflow-x-hidden text-on-background">
 
-      {/* Mobile Top Header (Fallback for consistency) */}
-      <div className="md:hidden flex justify-between items-center p-4 bg-surface/80 backdrop-blur-md sticky top-0 z-40 border-b border-outline-variant/20">
-        <h2 className="font-heading text-primary font-bold text-xl">Espace Entreprise</h2>
-        <div className="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center overflow-hidden">
-          <img alt="Avatar" className="w-full h-full object-cover" src="https://ui-avatars.com/api/?name=Ent&background=random&color=fff" />
-        </div>
-      </div>
-
       <main className="w-full p-4 md:p-10 min-h-screen relative z-10 flex flex-col gap-6 pb-24 md:pb-10 max-w-[1600px] mx-auto">
         
         {/* Header Section */}
@@ -55,14 +47,11 @@ export default function EntrepriseDashboardContent() {
             <p className="font-body-base text-on-surface-variant mt-2">Bienvenue, suivez les performances de vos offres de stage.</p>
           </div>
           <div className="flex items-center gap-4 w-full md:w-auto">
-            <div className="relative w-full md:w-64 group">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors">search</span>
-              <input 
-                className="w-full pl-10 pr-4 py-2.5 rounded-full border border-outline-variant/50 bg-surface-container-lowest focus:ring-2 focus:ring-primary/50 focus:border-transparent text-sm transition-all shadow-sm focus:shadow-md outline-none" 
-                placeholder="Rechercher candidats, offres..." 
-                type="text" 
-              />
-            </div>
+            <form action="/entreprise/candidates" className="relative w-full md:w-64 group">
+              <input type="search" name="q" aria-label="Rechercher un candidat ou une offre" placeholder="Candidat ou offre"
+                className="w-full rounded-full border border-outline-variant/50 bg-surface-container-lowest py-3 pl-5 pr-12" />
+              <button aria-label="Rechercher" className="material-symbols-outlined absolute inset-y-0 right-3">search</button>
+            </form>
           </div>
         </motion.header>
 
@@ -129,7 +118,7 @@ export default function EntrepriseDashboardContent() {
                   className="shrink-0 mt-4 md:mt-0"
                 >
                   <Link href="/entreprise/profile">
-                    <motion.button 
+                    <motion.span 
                       whileHover={{ scale: 1.05, boxShadow: "0 10px 25px -5px rgba(234, 88, 12, 0.4)" }}
                       whileTap={{ scale: 0.95 }}
                       className="bg-white/80 hover:bg-white text-orange-600 font-bold px-6 py-3 rounded-2xl shadow-lg border border-white transition-all flex items-center gap-2 group/btn"
@@ -138,7 +127,7 @@ export default function EntrepriseDashboardContent() {
                       <span className="material-symbols-outlined text-lg group-hover/btn:translate-x-1 transition-transform">
                         arrow_forward
                       </span>
-                    </motion.button>
+                    </motion.span>
                   </Link>
                 </motion.div>
               </div>
@@ -156,7 +145,7 @@ export default function EntrepriseDashboardContent() {
           >
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-heading text-xl font-bold text-on-surface">Performances des Offres</h3>
-              <button className="text-primary hover:text-primary/80 font-label-caps text-xs font-bold transition-colors">Rapports PDF</button>
+              <button onClick={() => window.print()} className="text-primary hover:text-primary/80 font-label-caps text-xs font-bold transition-colors">Imprimer ou enregistrer en PDF</button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-surface-container-low/80 rounded-xl p-5 border border-white/80 transition-all hover:bg-surface-container hover:shadow-sm">
@@ -199,8 +188,8 @@ export default function EntrepriseDashboardContent() {
             <h3 className="font-heading text-xl font-bold text-on-surface mb-6">Entonnoir de Recrutement</h3>
             <div className="flex flex-col gap-2 flex-grow justify-center">
               <div className="h-12 bg-primary/20 flex items-center justify-between px-6 text-on-surface font-label-caps text-[11px] font-bold" style={{ width: '100%', clipPath: 'polygon(0% 0%, 95% 0%, 100% 50%, 95% 100%, 0% 100%)' }}>
-                <span>VUES (ESTIMÉ)</span>
-                <span>{stats?.offres_publiees ? stats.offres_publiees * 150 : 0}</span>
+                <span>OFFRES PUBLIÉES</span>
+                <span>{stats?.offres_publiees ?? 0}</span>
               </div>
               <div className="h-12 bg-primary/40 flex items-center justify-between px-6 text-on-surface font-label-caps text-[11px] font-bold" style={{ width: '90%', marginLeft: '5%', clipPath: 'polygon(0% 0%, 95% 0%, 100% 50%, 95% 100%, 0% 100%, 5% 50%)' }}>
                 <span>CANDIDATS</span>
@@ -224,32 +213,26 @@ export default function EntrepriseDashboardContent() {
           >
             <div className="flex justify-between items-center mb-6">
               <div>
-                <h3 className="font-heading text-xl font-bold text-on-surface">Talent Pool Insights</h3>
+                <h3 className="font-heading text-xl font-bold text-on-surface">Candidatures par filière</h3>
                 <p className="font-body-sm text-sm text-on-surface-variant">Démographie des candidats par domaine</p>
               </div>
-              <div className="flex gap-2 items-center">
-                <span className="w-3 h-3 rounded-full bg-primary"></span>
-                <span className="text-[10px] font-label-caps font-bold">Ingénierie</span>
-                <span className="w-3 h-3 rounded-full bg-secondary ml-2"></span>
-                <span className="text-[10px] font-label-caps font-bold">Design</span>
-              </div>
             </div>
-            <div className="flex items-end justify-between h-48 pt-8 gap-4 px-2">
-              {[
-                { label: 'Ecoles A', p: '80%', s: '40%' },
-                { label: 'Ecoles B', p: '60%', s: '90%' },
-                { label: 'Ecoles C', p: '45%', s: '30%' },
-                { label: 'Ecoles D', p: '95%', s: '20%' },
-              ].map((col, idx) => (
-                <div key={idx} className="flex flex-col items-center flex-1 gap-2 h-full">
-                  <div className="w-full flex gap-1.5 items-end h-full">
-                    <motion.div initial={{ height: 0 }} animate={{ height: col.p }} transition={{ duration: 1, delay: 0.5 }} className="flex-1 bg-primary/80 rounded-t-lg" />
-                    <motion.div initial={{ height: 0 }} animate={{ height: col.s }} transition={{ duration: 1, delay: 0.7 }} className="flex-1 bg-secondary/80 rounded-t-lg" />
+            {!!stats?.filieres?.length && (
+              <div className="flex items-end justify-between h-48 pt-8 gap-4 px-2">
+                {stats.filieres.map(({filiere, total}: {filiere:string; total:number}, index: number) => (
+                  <div key={filiere} className="flex flex-col items-center flex-1 min-w-0 gap-2 h-full" title={filiere}>
+                    <div className="w-full flex gap-1.5 items-end h-full">
+                      <motion.div initial={{ height: 0 }}
+                        animate={{ height: Math.min(100, 100 * total / Math.max(1, totalCandidats)) + '%' }}
+                        transition={{ duration: 1, delay: 0.5 }}
+                        className={index % 2 ? 'flex-1 bg-secondary/80 rounded-t-lg' : 'flex-1 bg-primary/80 rounded-t-lg'} />
+                    </div>
+                    <span className="max-w-full truncate font-label-caps text-[10px] font-bold text-on-surface-variant">{total} · {filiere}</span>
                   </div>
-                  <span className="font-label-caps text-[10px] font-bold text-on-surface-variant">{col.label}</span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
+            {!stats?.filieres?.length && <p className="text-on-surface-variant">Aucune filière renseignée.</p>}
           </motion.div>
 
           {/* Urgent Alerts (Right Bottom) */}
@@ -302,9 +285,9 @@ export default function EntrepriseDashboardContent() {
         >
           <p>© 2026 NexusIntern. L&apos;Avenir du Travail.</p>
           <div className="flex gap-4">
-            <a className="hover:text-secondary transition-colors" href="#">Confidentialité</a>
-            <a className="hover:text-secondary transition-colors" href="#">Conditions</a>
-            <a className="hover:text-secondary transition-colors" href="#">Aide</a>
+            <a className="hover:text-secondary transition-colors" href="/informations#confidentialite">Confidentialité</a>
+            <a className="hover:text-secondary transition-colors" href="/informations#utilisation">Conditions</a>
+            <a className="hover:text-secondary transition-colors" href="/faq">Aide</a>
           </div>
         </motion.footer>
       </main>
@@ -312,8 +295,8 @@ export default function EntrepriseDashboardContent() {
       {/* Floating Speed Dial */}
       <div 
         className="fixed bottom-20 md:bottom-8 right-6 md:right-8 z-[60]"
-        onMouseEnter={() => setShowSpeedDial(true)}
-        onMouseLeave={() => setShowSpeedDial(false)}
+        onKeyDown={e => { if (e.key === "Escape") setShowSpeedDial(false); }}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShowSpeedDial(false); }}
       >
         <AnimatePresence>
           {showSpeedDial && (
@@ -339,7 +322,7 @@ export default function EntrepriseDashboardContent() {
                     e.preventDefault();
                     toast.error("Vous devez être validé pour publier une offre.");
                   } else {
-                    window.location.href = '/entreprise/offers';
+                    window.location.href = '/entreprise/offers/create';
                   }
                 }}
               >
@@ -349,9 +332,10 @@ export default function EntrepriseDashboardContent() {
             </motion.div>
           )}
         </AnimatePresence>
-        <motion.button 
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+        <motion.button
+          aria-label="Actions rapides" aria-expanded={showSpeedDial}
+          onClick={() => setShowSpeedDial(open => !open)}
+          whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
           className={`w-14 h-14 rounded-full bg-primary text-white shadow-2xl flex items-center justify-center transition-transform duration-300 ${showSpeedDial ? 'rotate-45' : ''}`}
         >
           <span className="material-symbols-outlined text-3xl">add</span>

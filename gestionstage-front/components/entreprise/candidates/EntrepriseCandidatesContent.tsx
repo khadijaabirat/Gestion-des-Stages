@@ -5,7 +5,7 @@ import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, fileUrl, getAvatarUrl } from '@/lib/api';
 
 type ApplicationStatus = 'En attente' | 'En cours d\'examen' | 'Accepté' | 'Rejeté';
 
@@ -20,7 +20,6 @@ interface Candidate {
   bio?: string;
   appliedDate: string;
   status: ApplicationStatus;
-  matchScore: number;
   avatarUrl: string;
   photoUrl?: string;
   cvUrl?: string;
@@ -33,7 +32,7 @@ interface Candidate {
 }
 
 // 3D Card for Candidates
-const CandidateCard3D = ({ candidate, getStatusBadgeColor, getMatchScoreColor, setSelectedCandidate }: any) => {
+const CandidateCard3D = ({ candidate, getStatusBadgeColor, setSelectedCandidate }: any) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -110,7 +109,6 @@ const CandidateCard3D = ({ candidate, getStatusBadgeColor, getMatchScoreColor, s
             </div>
             <div className="flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded border border-outline-variant/20">
               <span className="material-symbols-outlined text-[14px]">bolt</span>
-              <span className={`text-xs font-bold ${getMatchScoreColor(candidate.matchScore)}`}>{candidate.matchScore}% Match</span>
             </div>
           </div>
         </div>
@@ -150,8 +148,9 @@ export default function EntrepriseCandidatesContent() {
   
   // Filters State
   const [searchQuery, setSearchQuery] = useState('');
+  useEffect(() => { setSearchQuery(new URLSearchParams(window.location.search).get('q') || ''); }, []);
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | 'Tous'>('Tous');
-  const [sortBy, setSortBy] = useState<'Recent' | 'Match'>('Recent');
+  const [sortBy, setSortBy] = useState<'Recent' | 'Name'>('Recent');
 
   // Actions & Drawer State
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
@@ -176,12 +175,11 @@ export default function EntrepriseCandidatesContent() {
           bio: c.etudiant?.bio || undefined,
           appliedDate: c.created_at,
           status: c.statut === 'accepte' ? 'Accepté' : c.statut === 'refuse' ? 'Rejeté' : 'En attente',
-          matchScore: Math.floor(Math.random() * 30) + 70, // Pseudo matching score 70-100%
-          avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(c.etudiant?.nom || 'User')}&background=6366f1&color=fff&bold=true`,
-          photoUrl: c.etudiant?.photo ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${c.etudiant.photo}` : undefined,
+          avatarUrl: getAvatarUrl(c.etudiant?.nom || 'User'),
+          photoUrl: c.etudiant?.photo ? fileUrl(c.etudiant.photo) : undefined,
           offerId: c.offre_stage?.id,
           offerTitle: c.offre_stage?.titre || 'Offre supprimée',
-          cvUrl: c.cv_file_snapshot ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/storage/${c.cv_file_snapshot}` : (c.cv?.file_path ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/storage/${c.cv.file_path}` : undefined),
+          cvUrl: c.cv_file_snapshot || c.cv?.file_path ? fileUrl(c.cv_file_snapshot || c.cv.file_path) : undefined,
           motivation: c.lettre_motivation || undefined,
           conventionStatus: c.convention_statut || 'non_generee',
           signatureLinkEntreprise: c.yousign_signature_link_entreprise || undefined,
@@ -217,7 +215,7 @@ export default function EntrepriseCandidatesContent() {
       if (sortBy === 'Recent') {
         return new Date(b.appliedDate).getTime() - new Date(a.appliedDate).getTime();
       } else {
-        return b.matchScore - a.matchScore;
+        return a.name.localeCompare(b.name);
       }
     });
 
@@ -267,12 +265,7 @@ export default function EntrepriseCandidatesContent() {
     }
   };
 
-  const getMatchScoreColor = (score: number) => {
-    if (score >= 90) return 'text-green-500';
-    if (score >= 70) return 'text-blue-500';
-    if (score >= 50) return 'text-yellow-500';
-    return 'text-red-500';
-  };
+
 
   const startConversation = async (etudiantId: string) => {
     setIsProcessing(true);
@@ -409,7 +402,7 @@ export default function EntrepriseCandidatesContent() {
                 className="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-xl px-4 py-3 text-sm font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm appearance-none cursor-pointer"
               >
                 <option value="Recent">Plus récentes</option>
-                <option value="Match">Meilleur matching</option>
+                <option value="Name">Nom du candidat</option>
               </select>
               <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">sort</span>
             </div>
@@ -451,7 +444,6 @@ export default function EntrepriseCandidatesContent() {
                     key={candidate.id} 
                     candidate={candidate} 
                     getStatusBadgeColor={getStatusBadgeColor} 
-                    getMatchScoreColor={getMatchScoreColor} 
                     setSelectedCandidate={setSelectedCandidate} 
                   />
                 ))

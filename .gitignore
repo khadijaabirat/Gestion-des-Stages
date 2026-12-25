@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+backend/docker.env
+node_modules/
+.next/
+*.tsbuildinfo
+session-before.json
+session-preview.html
+session.err

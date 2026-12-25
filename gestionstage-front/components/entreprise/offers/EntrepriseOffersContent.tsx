@@ -9,7 +9,7 @@ import { OffersList } from './OffersList';
 import { OfferModal } from './OfferModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 
-export default function EntrepriseOffersContent() {
+export default function EntrepriseOffersContent({startCreating=false}:{startCreating?:boolean}) {
   const [cursorGlowOpacity, setCursorGlowOpacity] = useState(0);
 
   const mouseX = useMotionValue(0);
@@ -37,7 +37,7 @@ export default function EntrepriseOffersContent() {
   } = useEntrepriseOffers();
 
   const [offerToDelete, setOfferToDelete] = useState<Offer | null>(null);
-  const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
+  const [isOfferModalOpen, setIsOfferModalOpen] = useState(startCreating);
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -227,7 +227,7 @@ export default function EntrepriseOffersContent() {
       </main>
 
       <OfferModal 
-        isOpen={isOfferModalOpen}
+        isOpen={isOfferModalOpen && !isLoading && isValid}
         onClose={() => setIsOfferModalOpen(false)}
         isProcessing={isProcessing}
         editingOffer={editingOffer}

@@ -1,34 +1,32 @@
 'use client';
 
+import Link from 'next/link';
 import { useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { Building2, Star, Trophy, Users, ArrowUpRight, ShieldCheck } from 'lucide-react';
 
 export default function TopEntreprises({ entreprises }: { entreprises?: any[] }) {
-  // Fallback premium data if none provided
-  const defaultCompanies = [
-    { nom: 'Apple', logo: 'https://logo.clearbit.com/apple.com', rating: 4.9, employees: '100k+', tag: 'Tech Giant', cover: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80' },
-    { nom: 'Thales', logo: 'https://logo.clearbit.com/thalesgroup.com', rating: 4.8, employees: '80k+', tag: 'Aerospace', cover: 'https://images.unsplash.com/photo-1416339442236-8ceb164046f8?auto=format&fit=crop&w=800&q=80' },
-    { nom: "L'Oréal", logo: 'https://logo.clearbit.com/loreal.com', rating: 4.7, employees: '85k+', tag: 'Cosmetics', cover: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80' },
-    { nom: 'Capgemini', logo: 'https://logo.clearbit.com/capgemini.com', rating: 4.6, employees: '300k+', tag: 'Consulting', cover: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80' },
-    { nom: 'Dassault', logo: 'https://logo.clearbit.com/3ds.com', rating: 4.8, employees: '20k+', tag: 'Aviation', cover: 'https://images.unsplash.com/photo-1431576901776-e539bd916ba2?auto=format&fit=crop&w=800&q=80' },
-    { nom: 'Ubisoft', logo: 'https://logo.clearbit.com/ubisoft.com', rating: 4.5, employees: '20k+', tag: 'Gaming', cover: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=800&q=80' }
-  ];
+  const reduced = useReducedMotion();
+  const fallbackCovers = ['atrium', 'collaboration', 'loft', 'studioSpace', 'tower', 'teamwork'];
+  const displayData = entreprises?.slice(0, 6) ?? [];
 
-  const fallbackCovers = [
-    'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1416339442236-8ceb164046f8?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1431576901776-e539bd916ba2?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=800&q=80'
-  ];
-
-  const displayData = entreprises && entreprises.length >= 6 
-    ? entreprises.slice(0, 6) 
-    : defaultCompanies;
+  const light = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (reduced || event.pointerType !== 'mouse') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    const style = event.currentTarget.style;
+    style.setProperty('--px', x * 100 + '%');
+    style.setProperty('--py', y * 100 + '%');
+    style.setProperty('--turn', (x - 0.5) * 10 + 'deg');
+    style.setProperty('--tilt', (0.5 - y) * 8 + 'deg');
+  };
 
   const containerRef = useRef<HTMLElement>(null);
+  const {scrollYProgress} = useScroll({target: containerRef, offset: ['start end', 'end start']});
+  const near = useTransform(scrollYProgress, [0, 1], [10, -10]);
+  const far = useTransform(scrollYProgress, [0, 1], [5, -5]);
   
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -72,7 +70,7 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
           viewport={{ once: true }}
           className="font-heading text-4xl md:text-5xl lg:text-6xl font-black text-on-background mb-6 tracking-tight"
         >
-          Rejoignez les <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-tertiary to-secondary">Leaders Mondiaux</span>
+          Rencontrez les <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-tertiary to-secondary">recruteurs</span>
         </motion.h2>
         
         <motion.p 
@@ -82,7 +80,7 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
           transition={{ delay: 0.1 }}
           className="text-lg text-on-surface-variant leading-relaxed"
         >
-          Découvrez les entreprises qui recrutent le plus sur notre plateforme. Des environnements de travail sélectionnés avec soin pour votre stage.
+          Explorez les entreprises présentes sur NexusIntern et retrouvez leurs offres de stage.
         </motion.p>
       </div>
 
@@ -96,9 +94,9 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
       >
         {displayData.map((company, idx) => (
           <motion.div 
-            key={idx}
+            key={company.id ?? company.nom}
             variants={itemVariants}
-            className="group relative h-[420px]"
+            onPointerMove={light} className="group relative min-w-0 h-[420px]"
           >
             {/* Glossy Card with 3D Float */}
             <div className="h-full w-full glass-panel rounded-[2rem] flex flex-col justify-between floating-card-3d spring-interactive overflow-hidden border border-white/5 hover:border-primary/30 transition-all duration-500 bg-gradient-to-br from-surface-container-high/60 to-background/40 relative">
@@ -106,8 +104,8 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
               {/* Cover Photo Background */}
               <div className="absolute top-0 left-0 right-0 h-40 z-0 overflow-hidden">
                 <img 
-                  src={company.cover || fallbackCovers[idx % fallbackCovers.length]} 
-                  alt="Cover" 
+                  loading="lazy" decoding="async" src={company.cover || "/photos/" + fallbackCovers[idx % fallbackCovers.length] + ".webp"} 
+                  alt="" 
                   className="w-full h-full object-cover opacity-60 group-hover:scale-110 transition-transform duration-700" 
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background" />
@@ -117,20 +115,22 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
               <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-primary/20 rounded-full blur-[80px] opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none z-0" />
               
               {/* Card Content Wrapper */}
-              <div className="p-6 sm:p-8 flex flex-col justify-between h-full relative z-10 pt-24">
+              <div className="px-6 sm:px-8 pb-6 sm:pb-8 pt-20 flex flex-col justify-between h-full relative z-10">
                 
                 {/* Card Header (Logo & Rating) */}
                 <div className="flex justify-between items-end mb-8">
-                  <div className="w-20 h-20 rounded-2xl glass-panel bg-white flex items-center justify-center shadow-xl overflow-hidden border-2 border-background group-hover:-translate-y-2 transition-transform duration-500">
-                    {getLogoUrl(company.logo) ? (
-                      <img src={getLogoUrl(company.logo)!} alt={company.nom} className="w-14 h-14 object-contain" />
-                    ) : (
-                      <Building2 className="w-8 h-8 text-primary" />
-                    )}
-                  </div>
+                  <motion.div style={{y: reduced ? 0 : idx % 2 ? far : near}}>
+                    <div className="w-20 h-20 rounded-2xl glass-panel bg-white flex items-center justify-center shadow-xl overflow-hidden border-2 border-background group-hover:-translate-y-2 transition-transform duration-500">
+                      {getLogoUrl(company.logo) ? (
+                        <img src={getLogoUrl(company.logo)!} loading="lazy" decoding="async" alt="" className="w-14 h-14 object-contain" />
+                      ) : (
+                        <Building2 className="w-8 h-8 text-primary" />
+                      )}
+                    </div>
+                  </motion.div>
                   <div className="flex items-center gap-1.5 bg-background/80 px-3 py-1.5 rounded-full border border-white/5 shadow-lg backdrop-blur-md mb-2">
                     <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
-                    <span className="text-xs font-bold text-on-surface">{company.rating || (4.5 + (idx % 5) * 0.1).toFixed(1)}</span>
+                    <span className="text-xs font-bold text-on-surface">{company.rating ?? 'Partenaire'}</span>
                   </div>
                 </div>
 
@@ -138,19 +138,19 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs text-on-surface-variant font-mono uppercase tracking-wider font-semibold">{company.tag || 'Top Employeur'}</span>
+                    <span className="text-xs text-on-surface-variant font-mono uppercase tracking-wider font-semibold">{company.tag || 'Entreprise'}</span>
                   </div>
-                  <h3 className="text-3xl font-heading font-black text-on-background mb-2 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-primary group-hover:to-secondary transition-all duration-300">
-                    {company.nom}
+                  <h3 className="text-2xl xl:text-3xl break-words font-heading font-extrabold text-on-background mb-2 group-hover:text-[var(--coral-ink)] transition-colors duration-300">
+                    <Link href={{ pathname: '/offres', query: { q: company.nom } }} className="after:absolute after:inset-0">{company.nom}</Link>
                   </h3>
                   
-                  <div className="flex items-center justify-between mt-6 pt-6 border-t border-white/5">
+                  <div className="flex items-center justify-between mt-6 pt-6 border-t border-[var(--edge)]">
                     <div className="flex items-center gap-2">
                       <Users className="w-4 h-4 text-on-surface-variant" />
-                      <span className="text-sm font-medium text-on-surface-variant">{company.employees || `${10 + (idx * 7) % 40}k+`} collaborateurs</span>
+                      <span className="text-sm font-medium text-on-surface-variant">Voir les offres</span>
                     </div>
                     <div className="w-10 h-10 rounded-full bg-surface-container-high border border-white/5 flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary group-hover:shadow-[0_0_20px_-5px_var(--primary)] transition-all duration-300">
-                      <ArrowUpRight className="w-5 h-5 text-on-surface-variant group-hover:text-white transition-colors" />
+                      <ArrowUpRight className="w-5 h-5 text-on-surface-variant group-hover:text-on-primary motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5 transition-all duration-300" />
                     </div>
                   </div>
                 </div>

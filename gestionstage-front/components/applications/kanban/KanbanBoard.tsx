@@ -1,5 +1,6 @@
 'use client';
 
+import { getAvatarUrl } from '@/lib/api';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import KanbanColumn from './KanbanColumn';
@@ -36,7 +37,7 @@ const initialData: Column[] = [
         position: 'Stage Dev Fullstack',
         school: 'Epitech',
         year: '5ème année',
-        avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCnqOM6UAa-8G-ckiq2dRsqyhGroH69rnMtClS7VbsLpkMrRnPyIKK9L3hkyVUW4gqN0srBCzLon4E8zpLDyMS41TMc8OMZ3kmgDr4eFOAL9vRKNRz2_SMIewLtRu-pEE5l_4WZ5fPfQwn--7Cae2U-lf_MXFCUyyqjIpEf0hgPjIYwf3H8LK6RKCpEXzJKC7j-1k2NQ9IO-GcqBdl5UFhCeJaAaXbIDHaiWpErAdrmmFZTLBu1wuAc_p-T3uHBiagUgTooU7kPDJM',
+        avatar: getAvatarUrl('Léa Dubois'),
         timeAgo: 'Il y a 2h',
       },
       {
@@ -60,7 +61,7 @@ const initialData: Column[] = [
         position: 'Data Analyst',
         school: 'Polytechnique',
         year: 'M2',
-        avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDNXoADfLQ-GMe5nyNtvUPRJ7Sq7HO0Bd08Q6JkT7aDPG-QxBv6Svor6RzfFwhun7xYLH_YETHXGzyEog7m6o6XgsDk-8Vr_9NAjIMVu9u7Zz97v6yEKHhZ5fu1dwJkM0qbhgMAY4rg74bx8Ll-xNHjI57iBI6shYmGbAPYwxCOYcET8-N9idy_nS0ahKw9wV__qG0vHRJEkN5MyDB6nC2vF1jV3D9irlKkegkYSmtFd7kr5GkAaG8orGS6ch50YCbeULsM36oePfc',
+        avatar: getAvatarUrl('Thomas Leroy'),
         hasInterview: true,
         interviewTime: 'Entretien 14h',
         timeAgo: '',

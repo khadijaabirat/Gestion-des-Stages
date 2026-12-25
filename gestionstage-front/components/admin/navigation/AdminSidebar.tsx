@@ -1,5 +1,6 @@
 'use client';
 
+import { getAvatarUrl } from '@/lib/api';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -44,7 +45,7 @@ export default function AdminSidebar({ activePage = 'dashboard' }: AdminSidebarP
           <img
             alt="Admin Profile"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuBOoKNGTE2MUJkp0NDyVp4c1Mg-WgBLxTbJLMXpfrR0VhNl330oobpVtQ_PaZSrmOjnrk24dXESQmzq7DQpgH6m9VYKpk9INOP07y-lp-QlSS77t5esiLQATZPYJRQ5K6tlJiHDJR5fGzQj41hLCA96WyVyvlJyAE6WIMju2sl-rsQmjNXEhiJpt2B2TSysj2OLVDtloN2wyg9O646bFa-mMcf_AWpPOZLySy8xU9DI9iWkdHemk1R7bVHz74vI57NrF8qjw7ktzbM"
+            src={getAvatarUrl('Administration')}
           />
           <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors"></div>
         </div>

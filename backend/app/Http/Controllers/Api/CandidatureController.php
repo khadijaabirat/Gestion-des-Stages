@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Api;
+use App\Enums\CandidatureStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Candidature;
 use App\Models\OffreStage;
@@ -25,6 +26,7 @@ class CandidatureController extends Controller
             $candidatures = Candidature::with(['offreStage.entreprise:id,nom,photo', 'cv'])
                 ->where('user_id', $user->id)
                 ->orderBy('created_at', 'desc')
+                ->orderByDesc('id')
                 ->paginate(10);
                 
         } elseif ($user->role === 'entreprise') {
@@ -33,17 +35,21 @@ class CandidatureController extends Controller
                     $query->where('user_id', $user->id);
                 })
                 ->orderBy('created_at', 'desc')
+                ->orderByDesc('id')
                 ->paginate(10);
         } else {
             $candidatures = Candidature::with(['etudiant:id,nom', 'offreStage:id,titre', 'cv'])
                 ->orderBy('created_at', 'desc')
+                ->orderByDesc('id')
                 ->paginate(10);
 
         }
 
         return response()->json([
             'message' => 'Liste des candidatures',
-            'data' => $candidatures
+            'data' => $candidatures,
+            'status_counts' => $user->role === 'etudiant' ? Candidature::where('user_id', $user->id)
+                ->selectRaw('statut, count(*) as total')->groupBy('statut')->toBase()->pluck('total', 'statut') : null,
         ], 200);
     }
 
@@ -170,7 +176,7 @@ try {
          if ($user->role === 'etudiant' && $candidature->user_id === $user->id) {
             $request->validate(['statut' => 'required|in:annule']);
             
-            if ($candidature->statut !== 'en_attente') {
+            if ($candidature->statut !== CandidatureStatus::EN_ATTENTE) {
                 return response()->json(['message' => 'Vous ne pouvez annuler qu\'une candidature en attente.'], 400);
             }
             
@@ -179,11 +185,11 @@ try {
         }
 
         if ($user->role === 'entreprise' && $candidature->offreStage?->user_id === $user->id) {            
-            if (in_array($candidature->statut, ['accepte', 'refuse'])) {
+            if (in_array($candidature->statut, [CandidatureStatus::ACCEPTE, CandidatureStatus::REFUSE], true)) {
                 return response()->json(['message' => 'Cette candidature a déjà été traitée et ne peut plus être modifiée.'], 400);
             }
             
-            if ($candidature->statut === 'annule') {
+            if ($candidature->statut === CandidatureStatus::ANNULE) {
                 return response()->json(['message' => 'L\'étudiant a déjà annulé sa candidature.'], 400);
             }
 
@@ -215,7 +221,7 @@ public function destroy(string $id)
             return response()->json(['message' => 'Accès refusé'], 403);
         }
 
-         if ($user->role === 'etudiant' && in_array($candidature->statut, ['accepte', 'refuse'])) {
+        if ($user->role === 'etudiant' && in_array($candidature->statut, [CandidatureStatus::ACCEPTE, CandidatureStatus::REFUSE], true)) {
             return response()->json([
                 'message' => 'Vous ne pouvez pas supprimer une candidature qui a déjà été traitée par l\'entreprise.'
             ], 400);
@@ -249,6 +255,8 @@ public function getByOffre($offreId)
 
     $candidatures = Candidature::with('etudiant:id,nom,email,telephone,filiere,photo,niveau_etude,bio', 'cv')
         ->where('offre_stage_id', $offreId)
+        ->orderByDesc('created_at')
+        ->orderByDesc('id')
         ->paginate(10);
 
     return response()->json(['data' => $candidatures], 200);

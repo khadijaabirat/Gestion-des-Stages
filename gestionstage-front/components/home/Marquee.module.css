@@ -1,0 +1,87 @@
+.partners, .testimonials {
+  position: relative;
+  --space: 1.25rem;
+}
+.viewport {
+  container-type: inline-size;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-block: 1rem 1.5rem;
+}
+:global(.lenis) .viewport[data-lenis-prevent-horizontal] { overscroll-behavior-y: auto; }
+.viewport::-webkit-scrollbar { display: none; }
+.viewport[data-animated="true"][data-paused="false"]:not(:focus-within) {
+  --fade: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: var(--fade);
+  -webkit-mask-image: var(--fade);
+}
+.belt, .group {
+  display: flex;
+  width: max-content;
+  position: relative;
+}
+.group {
+  gap: var(--space);
+  flex: none;
+  min-width: 100cqw;
+  padding-right: var(--space);
+}
+.group[aria-hidden] { display: none; }
+.viewport[data-animated="true"] .group[aria-hidden] { display: flex; }
+.viewport[data-animated="true"] .belt { will-change: transform; }
+.partners {
+  --space: clamp(2.5rem, 6vw, 6rem);
+  border-block: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+.partners .viewport { padding-block: 1.75rem; }
+.partners .group {
+  align-items: center;
+  justify-content: space-around;
+  white-space: nowrap;
+}
+.partners a:focus-visible { outline-offset: 6px; }
+.testimonials .group > * {
+  width: min(82vw, 22rem);
+  width: min(96cqw, 22rem);
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: .7rem;
+  padding: .25rem;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--ink);
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  transition: color .2s, border-color .2s, transform .2s;
+}
+.controls button:active { transform: scale(.95); }
+.partners .controls {
+  position: absolute;
+  top: 50%;
+  right: .25rem;
+  transform: translateY(-50%);
+}
+@media (hover: hover) {
+  .controls button:hover { color: var(--accent); border-color: currentColor; transform: translateY(-2px); }
+}
+@media (min-width: 768px) {
+  .testimonials .group > * { width: clamp(19rem, 44cqw, 23rem); }
+  .partners .controls { right: 1rem; }
+}
+@media (min-width: 1024px) {
+  .testimonials .group > * { width: calc(33.333333cqw - 1.25rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewport { scroll-snap-type: x proximity; }
+  .group > * { scroll-snap-align: start; }
+  .controls button { transition: none; }
+}

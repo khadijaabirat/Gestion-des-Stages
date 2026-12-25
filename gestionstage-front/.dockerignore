@@ -1,0 +1,9 @@
+node_modules
+.next
+.env*
+.git
+*.txt
+public/sw.js
+public/workbox-*.js
+public/worker-*.js
+*.tsbuildinfo

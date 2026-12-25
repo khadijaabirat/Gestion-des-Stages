@@ -39,6 +39,11 @@ class AuthController extends Controller
                 : null,
         ]);
 
+        if ($request->hasSession()) {
+            Auth::login($user);
+            $request->session()->regenerate();
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
       return response()->json([
             'message' => 'Compte créé avec succès. '. ($user->role === 'entreprise' ? 'Votre compte est en attente de validation.' : ''),
@@ -77,8 +82,10 @@ $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$requ
         RateLimiter::clear($throttleKey);
         
         // --- NOUVEAU : Création de la session Stateful (Cookie HttpOnly) ---
-        Auth::login($user);
-        $request->session()->regenerate();
+        if ($request->hasSession()) {
+            Auth::login($user);
+            $request->session()->regenerate();
+        }
 
         // Optionnel : On garde le token pour une éventuelle App Mobile, 
         // mais le Front Next.js va utiliser le cookie de session généré juste au-dessus.
@@ -95,13 +102,15 @@ $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$requ
  
     public function logout(Request $request)
     {
-         // Supprimer les tokens API
-         $request->user()->currentAccessToken()?->delete();
-         
-         // --- NOUVEAU : Détruire la session Stateful ---
-         Auth::guard('web')->logout();
-         $request->session()->invalidate();
-         $request->session()->regenerateToken();
+        $token = $request->user()->currentAccessToken();
+        if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
+            $token->delete();
+        }
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
  
         return response()->json([
             'message' => 'Déconnexion réussie'

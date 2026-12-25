@@ -1,7 +1,8 @@
+import { getAvatarUrl } from '@/lib/api';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Espace Admin - StageConnect',
+  title: 'Espace Admin - NexusIntern',
   description: 'Centre de contrôle global de StageConnect',
 };
 
@@ -17,7 +18,7 @@ export default function AdminLayout({
       role="admin" 
       userName="Admin System" 
       userRoleLabel="Administrateur"
-      userAvatar="https://ui-avatars.com/api/?name=Admin&background=1a1a1a&color=fff"
+      userAvatar={getAvatarUrl('Administration')}
     >
       {children}
     </UnifiedLayout>

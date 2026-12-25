@@ -1,7 +1,7 @@
 import SharedNotificationsContent from '@/components/shared/notifications/SharedNotificationsContent';
 
 export const metadata = {
-  title: 'Notifications - StageConnect',
+  title: 'Notifications - NexusIntern',
   description: 'Vos notifications',
 };
 

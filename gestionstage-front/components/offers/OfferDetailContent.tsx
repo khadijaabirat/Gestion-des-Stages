@@ -1,9 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Clock, Building2, ArrowLeft, Send, Loader2, AlertCircle, CheckCircle, X, FileText } from 'lucide-react';
-import { apiFetch, extractArray, authHeaders, getAvatarUrl, API_BASE, getToken } from '@/lib/api';
+import { apiFetch, currentRole } from '@/lib/api';
+import Avatar from '@/components/ui/Avatar';
+import { studentPages } from '@/components/applications/studentPages';
+import { useSearchParams } from 'next/navigation';
+import { catalogueQuery, displayOffer, withQuery } from './offers';
 import Link from 'next/link';
 
 interface CV {
@@ -33,46 +37,67 @@ interface Offer {
   };
 }
 
-export default function OfferDetailContent({ offerId, initialData }: { offerId: string; initialData?: any }) {
+export default function OfferDetailContent({ offerId, initialData, catalogue = '/etudiant/offres' }: { offerId: string; initialData?: any; catalogue?: string }) {
+  const returnUrl = withQuery(catalogue, catalogueQuery(useSearchParams()));
+  const [checking, setChecking] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [role, setRole] = useState('');
+  const [applied, setApplied] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(initialData || null);
   const [cvs, setCvs] = useState<CV[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [selectedCvId, setSelectedCvId] = useState<number | null>(null);
   const [motivation, setMotivation] = useState('');
   const [applying, setApplying] = useState(false);
   const [applySuccess, setApplySuccess] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!showApplyModal) return;
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, [showApplyModal]);
   const [applyError, setApplyError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const [offerRes, cvsRes] = await Promise.all([
-          apiFetch(`/offres-stage/${offerId}`),
-          apiFetch('/cvs'),
-        ]);
+    const request = new AbortController();
+    const {signal} = request;
+    const userRole = currentRole();
+    setRole(userRole);
 
-        if (!offerRes.ok) throw new Error('Offre introuvable');
-        const offerData = await offerRes.json();
-        setOffer(offerData.data);
+    if (!initialData) {
+      apiFetch('/offres-stage/' + offerId, {signal})
+        .then(async res => {
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          if (!signal.aborted) setOffer(data.data ? displayOffer(data.data) : null);
+        })
+        .catch(() => { if (!signal.aborted) setError('Offre introuvable'); })
+        .finally(() => { if (!signal.aborted) setLoading(false); });
+    }
 
-        if (cvsRes.ok) {
-          const cvsData = await cvsRes.json();
-          const cvsArray = extractArray(cvsData);
-          setCvs(cvsArray);
-          const mainCv = cvsArray.find((c: CV) => c.is_main);
-          if (mainCv) setSelectedCvId(mainCv.id);
+    if (userRole === 'etudiant') {
+      setChecking(true);
+      setApplyError(null);
+      const match = (item: {id: number; offre_stage_id: number}) => String(item.offre_stage_id) === offerId;
+      studentPages('/candidatures', signal, match).then(async items => {
+        if (signal.aborted) return;
+        if (items.some(match)) {
+          setApplied(true);
+          return;
         }
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [offerId]);
+        const list = await studentPages<CV>('/cvs', signal);
+        if (signal.aborted) return;
+        setCvs(list);
+        setSelectedCvId(list.find(cv => cv.is_main)?.id ?? null);
+      }).catch(() => {
+        if (!signal.aborted) setApplyError('Impossible de vérifier vos candidatures ou vos CV.');
+      }).finally(() => { if (!signal.aborted) setChecking(false); });
+    }
+    return () => request.abort();
+  }, [offerId, initialData, retry]);
 
   const handleApply = async () => {
     if (!selectedCvId) {
@@ -93,6 +118,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Erreur lors de la candidature');
       setApplySuccess(true);
+      setApplied(true);
       setTimeout(() => {
         setShowApplyModal(false);
         setApplySuccess(false);
@@ -119,10 +145,10 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <AlertCircle className="w-16 h-16 text-error" />
         <h2 className="text-2xl font-bold text-on-surface">{error || 'Offre introuvable'}</h2>
-        <Link href="/etudiant/offres">
-          <motion.button whileHover={{ scale: 1.05 }} className="bg-primary text-white px-6 py-3 rounded-xl font-semibold">
+        <Link href={returnUrl}>
+          <motion.span whileHover={{ scale: 1.05 }} className="bg-primary text-white px-6 py-3 rounded-xl font-semibold">
             Retour aux offres
-          </motion.button>
+          </motion.span>
         </Link>
       </div>
     );
@@ -131,13 +157,13 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
   return (
     <div className="max-w-4xl mx-auto p-4 md:p-8 pb-24">
       {/* Back Button */}
-      <Link href="/etudiant/offres">
-        <motion.button
+      <Link href={returnUrl}>
+        <motion.span
           whileHover={{ x: -4 }}
           className="flex items-center gap-2 text-on-surface-variant hover:text-on-surface mb-6 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Retour aux offres
-        </motion.button>
+        </motion.span>
       </Link>
 
       {/* Hero Card */}
@@ -148,11 +174,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
       >
         <div className="flex flex-col md:flex-row gap-6 items-start">
           <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-lg flex-shrink-0">
-            <img
-              src={offer.entreprise?.photo ? `http://localhost:8000${offer.entreprise.photo}` : getAvatarUrl(offer.entreprise?.nom || 'Stage')}
-              alt={offer.entreprise?.nom}
-              className="w-full h-full object-cover"
-            />
+            <Avatar name={offer.entreprise?.nom || "Stage"} photo={offer.entreprise?.photo} className="w-full h-full object-cover" />
           </div>
           <div className="flex-1">
             <h1 className="text-3xl font-extrabold text-on-surface font-heading mb-2">{offer.titre}</h1>
@@ -171,7 +193,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
               )}
               {offer.duree && (
                 <span className="flex items-center gap-1 bg-surface-container text-on-surface-variant text-sm px-3 py-2 rounded-lg font-medium">
-                  <Clock className="w-4 h-4" /> {offer.duree}
+                  <Clock className="w-4 h-4" /> {offer.duree} mois
                 </span>
               )}
               {offer.remuneration && (
@@ -181,27 +203,32 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
               )}
               {offer.date_debut && (
                 <span className="flex items-center gap-1 bg-blue-50 text-blue-700 text-sm px-3 py-2 rounded-lg font-bold">
-                  📅 Début: {new Date(offer.date_debut).toLocaleDateString('fr-FR')}
+                  📅 Début: {new Date(offer.date_debut).toLocaleDateString('fr-FR', {timeZone: 'UTC'})}
                 </span>
               )}
               {offer.date_expiration && (
                 <span className="flex items-center gap-1 bg-orange-50 text-orange-700 text-sm px-3 py-2 rounded-lg font-bold">
-                  ⏳ Expire: {new Date(offer.date_expiration).toLocaleDateString('fr-FR')}
+                  ⏳ Expire: {new Date(offer.date_expiration).toLocaleDateString('fr-FR', {timeZone: 'UTC'})}
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        <motion.button
-          onClick={() => setShowApplyModal(true)}
+        {offer.statut === 'published' && (!role || role === 'etudiant') && <motion.button
+          aria-busy={checking} disabled={checking || applying}
+          onClick={() => {
+            if (!role) window.location.assign('/login?offre=' + offer.id);
+            else if (applied) window.location.assign('/etudiant/applications');
+            else setShowApplyModal(true);
+          }}
           whileHover={{ scale: 1.03, y: -2 }}
           whileTap={{ scale: 0.97 }}
           className="mt-6 w-full md:w-auto bg-primary text-white px-8 py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 shadow-lg shadow-primary/30 hover:shadow-xl transition-all"
         >
           <Send className="w-5 h-5" />
-          Postuler maintenant
-        </motion.button>
+          {checking ? 'Vérification…' : !role ? 'Se connecter pour postuler' : applied ? 'Suivre ma candidature' : 'Postuler maintenant'}
+        </motion.button>}
       </motion.div>
 
       {/* Description */}
@@ -225,7 +252,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
         >
           <h2 className="text-xl font-bold text-on-surface font-heading mb-4">À propos de {offer.entreprise.nom}</h2>
           <p className="text-on-surface-variant leading-relaxed">{offer.entreprise.description}</p>
-          {offer.entreprise.site_web && (
+          {offer.entreprise.site_web && /^https?:\/\//i.test(offer.entreprise.site_web) && (
             <a
               href={offer.entreprise.site_web}
               target="_blank"
@@ -241,23 +268,18 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
       {/* Apply Modal */}
       <AnimatePresence>
         {showApplyModal && (
-          <>
+          <dialog ref={dialog} aria-label="Postuler à cette offre" className="apply-window"
+            onCancel={event => { event.preventDefault(); if (!applying) setShowApplyModal(false); }}
+            onClick={event => { if (!applying && event.target === event.currentTarget) setShowApplyModal(false); }}>
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100]"
-              onClick={() => !applying && setShowApplyModal(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="fixed inset-0 flex items-center justify-center z-[100] p-4"
+              className="w-full"
             >
-              <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-8 relative">
-                <button
+              <div className="bg-surface-container-lowest rounded-3xl w-full p-5 sm:p-8 relative">
+                <button aria-label="Fermer la candidature"
                   onClick={() => !applying && setShowApplyModal(false)}
                   className="absolute top-4 right-4 w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:bg-error/10 hover:text-error transition-colors"
                 >
@@ -287,25 +309,27 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
 
                     {/* CV Selection */}
                     <div className="mb-5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3 block">
+                      <p id="cv-required" className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3 block">
                         Choisir un CV *
-                      </label>
-                      {cvs.length === 0 ? (
+                      </p>
+                      {checking ? <p role="status">Chargement…</p> : applyError && !cvs.length ? (
+                        <button className="text-primary font-semibold" onClick={() => setRetry(n => n + 1)}>Réessayer</button>
+                      ) : cvs.length === 0 ? (
                         <div className="flex flex-col items-center gap-3 p-6 bg-surface-container rounded-xl text-center">
                           <FileText className="w-8 h-8 text-on-surface-variant" />
                           <p className="text-on-surface-variant text-sm">Aucun CV disponible.</p>
                           <Link href="/etudiant/cv">
-                            <button className="text-primary font-semibold text-sm hover:underline">
+                            <span className="text-primary font-semibold text-sm hover:underline">
                               Uploader un CV →
-                            </button>
+                            </span>
                           </Link>
                         </div>
                       ) : (
-                        <div className="space-y-2">
+                        <div role="radiogroup" aria-labelledby="cv-required" className="space-y-2">
                           {cvs.map(cv => (
                             <label
                               key={cv.id}
-                              className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                              className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer focus-within:ring-2 focus-within:ring-primary transition-all ${
                                 selectedCvId === cv.id
                                   ? 'border-primary bg-primary/5'
                                   : 'border-outline-variant/30 hover:border-primary/50'
@@ -337,10 +361,10 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
 
                     {/* Motivation */}
                     <div className="mb-6">
-                      <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3 block">
+                      <label htmlFor="motivation" className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-3 block">
                         Lettre de motivation (optionnel)
                       </label>
-                      <textarea
+                      <textarea id="motivation"
                         value={motivation}
                         onChange={e => setMotivation(e.target.value)}
                         rows={4}
@@ -350,7 +374,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
                     </div>
 
                     {applyError && (
-                      <motion.div
+                      <motion.div role="alert"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         className="mb-4 p-3 bg-error/10 border border-error/20 text-error rounded-xl text-sm flex items-center gap-2"
@@ -362,7 +386,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
 
                     <motion.button
                       onClick={handleApply}
-                      disabled={applying || cvs.length === 0}
+                      disabled={applying || checking || cvs.length === 0}
                       whileHover={!applying ? { scale: 1.02 } : {}}
                       whileTap={!applying ? { scale: 0.98 } : {}}
                       className="w-full bg-primary text-white py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 shadow-lg shadow-primary/30 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
@@ -385,7 +409,7 @@ export default function OfferDetailContent({ offerId, initialData }: { offerId: 
                 )}
               </div>
             </motion.div>
-          </>
+          </dialog>
         )}
       </AnimatePresence>
     </div>

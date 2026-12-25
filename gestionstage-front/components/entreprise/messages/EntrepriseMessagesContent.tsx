@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { apiFetch, extractArray } from '@/lib/api';
+import { apiFetch, extractArray, getAvatarUrl } from '@/lib/api';
 import { getEcho } from '@/lib/echo';
 import { toast } from 'react-hot-toast';
 
@@ -85,9 +85,7 @@ export default function EntrepriseMessagesContent() {
               id: String(conv.id),
               candidateId: String(otherUser?.id || ''),
               candidateName: otherUser?.nom || 'Utilisateur',
-              candidateAvatar: otherUser?.photo 
-                ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${otherUser.photo}` 
-                : `https://ui-avatars.com/api/?name=${encodeURIComponent(otherUser?.nom || 'U')}&background=6366f1&color=fff&bold=true`,
+              candidateAvatar: getAvatarUrl(otherUser?.nom || 'U', otherUser?.photo),
               offerTitle: otherUser?.role === 'etudiant' ? 'Étudiant' : otherUser?.role === 'entreprise' ? 'Entreprise' : '',
               unreadCount: 0,
               lastMessageAt: lastMsg?.created_at || conv.created_at || new Date().toISOString(),
@@ -119,12 +117,16 @@ export default function EntrepriseMessagesContent() {
   // Fetch messages when active conversation changes
   useEffect(() => {
     if (!activeConvId) return;
+    const request = new AbortController();
+    setEditingMessageId(null);
+    setEditingMessageText('');
     const fetchMessages = async () => {
       setIsLoadingMessages(true);
       try {
-        const res = await apiFetch(`/conversations/${activeConvId}`);
+        const res = await apiFetch(`/conversations/${activeConvId}`, {signal: request.signal});
         if (res.ok) {
           const json = await res.json();
+          if (request.signal.aborted) return;
           const apiMessages = json.data?.data || json.data || [];
           const mapped: Message[] = apiMessages.map((m: any) => ({
             id: String(m.id),
@@ -138,12 +140,13 @@ export default function EntrepriseMessagesContent() {
           ));
         }
       } catch (e) {
-        console.error('Failed to fetch messages:', e);
+        if (!request.signal.aborted) toast.error('Impossible de charger cette conversation.');
       } finally {
-        setIsLoadingMessages(false);
+        if (!request.signal.aborted) setIsLoadingMessages(false);
       }
     };
     fetchMessages();
+    return () => request.abort();
   }, [activeConvId]);
 
   // Real-time messages listener
@@ -389,7 +392,7 @@ export default function EntrepriseMessagesContent() {
   };
 
   return (
-    <div className="h-screen w-full flex relative overflow-hidden bg-background text-on-background">
+    <div className="h-full w-full flex relative overflow-hidden bg-background text-on-background">
       {/* Background Pattern */}
       <motion.div
         className="fixed inset-0 pointer-events-none z-0"
@@ -425,7 +428,7 @@ export default function EntrepriseMessagesContent() {
       {/* Exclude Sidebar on mobile completely for a true full-screen chat experience, keep on Desktop */}
       <div className="hidden md:block shrink-0 z-40"></div>
 
-      <main className="flex-1 flex flex-col md:flex-row relative z-10 w-full h-full md:pl-64 overflow-hidden pt-4 md:pt-10 md:pb-10 md:pr-10 px-4">
+      <main className="flex-1 flex flex-col md:flex-row relative z-10 w-full h-full md:pl-8 overflow-hidden pt-4 md:pt-10 md:pb-10 md:pr-10 px-4">
         
         {/* Main Interface Wrapper (Glassmorphism container) */}
         <motion.div 
@@ -538,9 +541,7 @@ export default function EntrepriseMessagesContent() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant">
-                      <span className="material-symbols-outlined">more_vert</span>
-                    </button>
+                    
                   </div>
                 </div>
 
@@ -635,9 +636,7 @@ export default function EntrepriseMessagesContent() {
                 {/* Input Bar */}
                 <div className="p-4 bg-white/80 backdrop-blur-xl border-t border-outline-variant/20 shrink-0">
                   <form onSubmit={handleSendMessage} className="flex items-end gap-2 bg-surface-container-low border border-outline-variant/30 p-2 rounded-2xl shadow-inner focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all">
-                    <button type="button" className="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors shrink-0">
-                      <span className="material-symbols-outlined">attach_file</span>
-                    </button>
+                    
                     {editingMessageId && (
                       <div className="flex-1 flex flex-col min-w-0 pr-2">
                         <div className="flex justify-between items-center px-1 mb-1">

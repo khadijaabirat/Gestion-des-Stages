@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, fileUrl } from '@/lib/api';
 
 
 type CompanyStatus = 'Approuvée' | 'Rejetée' | 'En attente';
@@ -30,10 +30,7 @@ const getAvatarColor = (name: string) => {
 
 // Build the correct photo URL
 const getPhotoUrl = (photo: string | null | undefined): string | null => {
-  if (!photo) return null;
-  if (photo.startsWith('http://') || photo.startsWith('https://')) return photo;
-  if (photo.startsWith('/storage/')) return `http://localhost:8000${photo}`;
-  return `http://localhost:8000/storage/${photo}`;
+  return photo ? fileUrl(photo) : null;
 };
 
 export default function AdminEntreprisesContent() {
@@ -228,13 +225,7 @@ export default function AdminEntreprisesContent() {
 
       
 
-      {/* Mobile Top Header */}
-      <div className="md:hidden flex justify-between items-center p-4 bg-surface/80 backdrop-blur-md sticky top-0 z-40 border-b border-outline-variant/20">
-        <h2 className="font-heading text-primary font-bold text-xl">NexusIntern Admin</h2>
-        <button className="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center text-primary">
-          <span className="material-symbols-outlined">menu</span>
-        </button>
-      </div>
+
 
       <main className="w-full p-4 md:p-10 min-h-screen relative z-10 flex flex-col max-w-[1600px] mx-auto">
         
@@ -387,7 +378,7 @@ export default function AdminEntreprisesContent() {
                         <motion.a 
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          href={`http://localhost:8000/storage/${company.document_juridique}`}
+                          href={fileUrl(company.document_juridique)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center justify-center gap-2 text-sm font-bold text-primary bg-primary/5 hover:bg-primary/10 px-4 py-3 rounded-xl transition-colors border border-primary/20 w-full shadow-sm"

@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { getAvatarUrl } from '@/lib/api';
 import { useState, useEffect } from 'react';
 import { motion, useScroll, useSpring, AnimatePresence, useMotionValue } from 'framer-motion';
 
@@ -45,7 +46,7 @@ const fetchOffer = async (id: string): Promise<OfferDetail> => {
         title: 'Product Designer UI/UX (Stage)',
         company: {
           name: 'TechFlow Solutions',
-          logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuANHDBqExSVVAQGs1-moTqaKyrqbyG6FuuUmWV-zbmm3FvJ7dIdUPNAM7hW714mPI7FmZaq2PlaHtAZn6q_OQToUavccfj9EHti9U0-hOuH-fKkCcN3NgIuf_EfZHyl3Cz_FQ8-6AdxgoH965seCCwh2V_KoqwJJy8mpT2TLdeXQXjm9oX9IehW6Rsj2UBq0QFvpIN4w7EFUC7ZXmbQB8qSHFgHb0swad9JFii_J3Eobd3uzhQC2QZULucySfTzO3UJeA8kNJ2w1CY', // mock placeholder
+          logo: getAvatarUrl('TechFlow Solutions'), // mock placeholder
           description: "TechFlow est une startup SaaS en hyper-croissance qui redéfinit l'espace de travail collaboratif pour les équipes produit.",
           website: 'https://techflow.example.com',
           employeeCount: '50-200'

@@ -41,7 +41,7 @@ export function usePushNotifications() {
       const registration = await navigator.serviceWorker.ready;
       
       // We need a VAPID public key from backend (using a generic one for now, usually fetched from API)
-      const applicationServerKey = urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuB231f13b-mJ2P6E00kF41E_o');
+      const applicationServerKey = urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '');
       
       const sub = await registration.pushManager.subscribe({
         userVisibleOnly: true,

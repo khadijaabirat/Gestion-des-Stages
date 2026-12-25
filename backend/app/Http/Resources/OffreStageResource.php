@@ -24,9 +24,12 @@ class OffreStageResource extends JsonResource
             'duree' => $this->duree,
             'statut' => $this->statut,
             'localisation' => $this->localisation,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'created_at' => $this->created_at,
             'candidatures_count' => $this->whenCounted('candidatures'),
             'entreprise' => $this->whenLoaded('entreprise', function () {
+                if (!$this->entreprise) return null;
                 return [
                     'id' => $this->entreprise->id,
                     'nom' => $this->entreprise->nom,

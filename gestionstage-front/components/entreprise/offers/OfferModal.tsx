@@ -30,7 +30,7 @@ export const OfferModal = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Offre de stage" onKeyDown={e=>{if(e.key==="Escape"&&!isProcessing)onClose()}} className="fixed inset-0 z-[100] flex items-center justify-center p-4">
            <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -58,23 +58,23 @@ export const OfferModal = ({
             <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
               <form id="offerForm" onSubmit={onSubmit} className="flex flex-col gap-5">
                 <div>
-                  <label className="block text-sm font-bold text-on-surface mb-1.5">Titre de l'offre *</label>
-                  <input required value={formData.titre} onChange={e => setFormData({...formData, titre: e.target.value})} type="text" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" placeholder="Ex: Développeur Fullstack Laravel/React" />
+                  <label htmlFor="offer-titre" className="block text-sm font-bold text-on-surface mb-1.5">Titre de l'offre *</label>
+                  <input autoFocus id="offer-titre" required value={formData.titre} onChange={e => setFormData({...formData, titre: e.target.value})} type="text" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" placeholder="Ex: Développeur Fullstack Laravel/React" />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-bold text-on-surface mb-1.5">Description *</label>
-                  <textarea required value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} rows={4} className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none" placeholder="Détaillez les missions, le profil recherché..."></textarea>
+                  <label htmlFor="offer-description" className="block text-sm font-bold text-on-surface mb-1.5">Description *</label>
+                  <textarea id="offer-description" required value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} rows={4} className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none" placeholder="Détaillez les missions, le profil recherché..."></textarea>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-sm font-bold text-on-surface mb-1.5">Ville / Région</label>
-                    <input value={formData.localisation} onChange={e => setFormData({...formData, localisation: e.target.value})} type="text" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" placeholder="Ex: Casablanca / Télétravail" />
+                    <label htmlFor="offer-localisation" className="block text-sm font-bold text-on-surface mb-1.5">Ville / Région</label>
+                    <input id="offer-localisation" required value={formData.localisation} onChange={e => setFormData({...formData, localisation: e.target.value})} type="text" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" placeholder="Ex: Casablanca / Télétravail" />
                   </div>
                   <div>
-                    <label className="block text-sm font-bold text-on-surface mb-1.5">Durée</label>
-                    <input value={formData.duree} onChange={e => setFormData({...formData, duree: e.target.value})} type="text" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" placeholder="Ex: 6 mois" />
+                    <label htmlFor="offer-duree" className="block text-sm font-bold text-on-surface mb-1.5">Durée en mois</label>
+                    <input id="offer-duree" required value={formData.duree} onChange={e => setFormData({...formData, duree: e.target.value})} type="number" min="1" max="12" className="w-full bg-surface-container-lowest border rounded-xl px-4 py-3" placeholder="6" />
                   </div>
                 </div>
 
@@ -92,18 +92,18 @@ export const OfferModal = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-sm font-bold text-on-surface mb-1.5">Date de début</label>
-                    <input value={formData.date_debut} onChange={e => setFormData({...formData, date_debut: e.target.value})} type="date" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
+                    <label htmlFor="offer-date_debut" className="block text-sm font-bold text-on-surface mb-1.5">Date de début</label>
+                    <input id="offer-date_debut" required value={formData.date_debut} onChange={e => setFormData({...formData, date_debut: e.target.value})} type="date" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
                   </div>
                   <div>
-                    <label className="block text-sm font-bold text-on-surface mb-1.5">Date d'expiration</label>
-                    <input value={formData.date_expiration} onChange={e => setFormData({...formData, date_expiration: e.target.value})} type="date" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
+                    <label htmlFor="offer-date_expiration" className="block text-sm font-bold text-on-surface mb-1.5">Date d'expiration</label>
+                    <input id="offer-date_expiration" required value={formData.date_expiration} onChange={e => setFormData({...formData, date_expiration: e.target.value})} type="date" className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-on-surface mb-1.5">Statut de l'offre</label>
-                  <select value={formData.statut} onChange={e => setFormData({...formData, statut: e.target.value})} className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all appearance-none">
+                  <label htmlFor="offer-statut" className="block text-sm font-bold text-on-surface mb-1.5">Statut de l'offre</label>
+                  <select id="offer-statut" required value={formData.statut} onChange={e => setFormData({...formData, statut: e.target.value})} className="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all appearance-none">
                     <option value="published">Active (Publiée)</option>
                     <option value="draft">Brouillon</option>
                     <option value="closed">Clôturée</option>

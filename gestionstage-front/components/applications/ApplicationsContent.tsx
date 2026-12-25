@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Loader2, AlertCircle, FileText, Building2, MapPin, Clock, CheckCircle, XCircle, MinusCircle, RotateCcw, Trash2, ChevronDown } from 'lucide-react';
-import { apiFetch, extractArray, authHeaders, API_BASE, getAvatarUrl } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
+import { studentPages } from './studentPages';
+import Avatar from '@/components/ui/Avatar';
 import { toast } from 'react-hot-toast';
 
 interface Candidature {
@@ -15,6 +17,7 @@ interface Candidature {
   yousign_signature_link_etudiant?: string;
   created_at: string;
   updated_at: string;
+  offre_stage?: Candidature['offreStage'];
   offreStage?: {
     id: number;
     titre: string;
@@ -69,24 +72,17 @@ export default function ApplicationsContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
-  const fetchCandidatures = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await apiFetch('/candidatures');
-      if (!res.ok) throw new Error('Erreur de chargement');
-      const data = await res.json();
-      setCandidatures(extractArray(data));
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    fetchCandidatures();
-  }, [fetchCandidatures]);
+    const request = new AbortController();
+    setLoading(true);
+    setError(null);
+    studentPages<Candidature>('/candidatures', request.signal)
+      .then(items => { if (!request.signal.aborted) setCandidatures(items); })
+      .catch(() => { if (!request.signal.aborted) setError('Impossible de charger les candidatures.'); })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return () => request.abort();
+  }, [retry]);
 
   const handleCancel = async (id: number) => {
     if (!confirm('Êtes-vous sûr de vouloir annuler cette candidature ?')) return;
@@ -158,6 +154,9 @@ export default function ApplicationsContent() {
 
   const filtered = activeTab === 'all' ? candidatures : candidatures.filter(c => c.statut === activeTab);
   const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  useEffect(() => {
+    setCurrentPage(page => Math.min(page, totalPages || 1));
+  }, [totalPages]);
   const paginatedFiltered = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const stats = {
@@ -274,7 +273,7 @@ export default function ApplicationsContent() {
           <div className="flex overflow-x-auto gap-2 pb-2 mb-6">
             {TABS.map(tab => (
               <motion.button
-                key={tab.key}
+                key={tab.key} aria-pressed={activeTab === tab.key}
                 onClick={() => handleTabChange(tab.key as any)}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
@@ -310,7 +309,7 @@ export default function ApplicationsContent() {
               <p className="text-on-surface-variant">{error}</p>
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                onClick={fetchCandidatures}
+                onClick={() => setRetry(n => n + 1)}
                 className="flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-xl font-semibold"
               >
                 <RotateCcw className="w-4 h-4" /> Réessayer
@@ -333,12 +332,12 @@ export default function ApplicationsContent() {
               </p>
               {activeTab === 'all' && (
                 <a href="/etudiant/offres">
-                  <motion.button
+                  <motion.span
                     whileHover={{ scale: 1.05 }}
                     className="bg-primary text-white px-6 py-3 rounded-xl font-semibold"
                   >
                     Explorer les offres →
-                  </motion.button>
+                  </motion.span>
                 </a>
               )}
             </motion.div>
@@ -384,7 +383,6 @@ function CandidatureCard({
   const [showMotivation, setShowMotivation] = useState(false);
   const config = STATUS_CONFIG[candidature.statut] || STATUS_CONFIG.annule;
   const StatusIcon = config.icon;
-  // @ts-ignore
   const offre = candidature.offreStage || candidature.offre_stage;
 
   return (
@@ -408,11 +406,7 @@ function CandidatureCard({
       <div className="flex flex-col md:flex-row gap-4 items-start">
         {/* Company Logo */}
         <div className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 shadow-md">
-          <img
-            src={offre?.entreprise?.photo ? `http://localhost:8000${offre.entreprise.photo}` : getAvatarUrl(offre?.entreprise?.nom || 'Stage')}
-            alt={offre?.entreprise?.nom}
-            className="w-full h-full object-cover"
-          />
+          <Avatar name={offre?.entreprise?.nom || "Stage"} photo={offre?.entreprise?.photo} className="w-full h-full object-cover" />
         </div>
 
         {/* Info */}
@@ -432,7 +426,7 @@ function CandidatureCard({
             )}
             {offre?.duree && (
               <span className="flex items-center gap-1 text-xs text-on-surface-variant bg-surface-container px-2 py-1 rounded-lg">
-                <Clock className="w-3 h-3" /> {offre.duree}
+                <Clock className="w-3 h-3" /> {offre.duree} mois
               </span>
             )}
           </div>
@@ -472,7 +466,7 @@ function CandidatureCard({
       {candidature.lettre_motivation && (
         <div className="mt-4 pt-4 border-t border-outline-variant/20">
           <button
-            onClick={() => setShowMotivation(!showMotivation)}
+            aria-expanded={showMotivation} onClick={() => setShowMotivation(!showMotivation)}
             className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors"
           >
             <ChevronDown className={`w-4 h-4 transition-transform ${showMotivation ? 'rotate-180' : ''}`} />

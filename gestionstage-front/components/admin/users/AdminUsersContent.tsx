@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, fileUrl } from '@/lib/api';
 
 // Mock Data Types
 type UserRole = 'etudiant' | 'entreprise' | 'mentor' | 'admin';
@@ -49,13 +49,7 @@ const getAvatarColor = (name: string) => {
 
 // Build the correct photo URL
 const getPhotoUrl = (photo: string | null | undefined): string | null => {
-  if (!photo) return null;
-  // Already a full URL
-  if (photo.startsWith('http://') || photo.startsWith('https://')) return photo;
-  // If it already starts with /storage
-  if (photo.startsWith('/storage/')) return `http://localhost:8000${photo}`;
-  // Relative path — prepend backend URL
-  return `http://localhost:8000/storage/${photo}`;
+  return photo ? fileUrl(photo) : null;
 };
 
 export default function AdminUsersContent() {
@@ -374,13 +368,7 @@ export default function AdminUsersContent() {
         className="fixed bottom-10 right-10 w-[40vw] h-[40vw] bg-tertiary/10 rounded-full blur-[120px] pointer-events-none -z-10"
       />
 
-      {/* Mobile Top Header */}
-      <div className="md:hidden flex justify-between items-center p-4 bg-surface/80 backdrop-blur-md sticky top-0 z-40 border-b border-outline-variant/20 shadow-sm">
-        <h2 className="font-heading text-primary font-bold text-xl">NexusIntern Admin</h2>
-        <button className="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center text-primary shadow-sm">
-          <span className="material-symbols-outlined">menu</span>
-        </button>
-      </div>
+
 
       <main className="w-full p-4 md:p-10 min-h-screen relative z-10 flex flex-col max-w-[1440px] mx-auto perspective-1000">
         

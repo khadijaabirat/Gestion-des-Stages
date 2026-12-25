@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, Send, Loader2, AlertCircle, ArrowLeft, Search } from 'lucide-react';
 import { apiFetch, extractArray, authHeaders, API_BASE, getAvatarUrl } from '@/lib/api';
@@ -27,6 +27,7 @@ interface Conversation {
 }
 
 export default function MessagesContent() {
+  const [search,setSearch]=useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -36,7 +37,10 @@ export default function MessagesContent() {
   const [newMessage, setNewMessage] = useState('');
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [editingMessageText, setEditingMessageText] = useState('');
-  const [hoveredMessageId, setHoveredMessageId] = useState<number | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const selected = useRef<number | null>(null);
+  const drafts = useRef(new Map<number, string>());
+  useEffect(() => () => pending.current?.abort(), []);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [isMobileView, setIsMobileView] = useState(false);
   const [showChat, setShowChat] = useState(false);
@@ -72,21 +76,35 @@ export default function MessagesContent() {
   }, []);
 
   const fetchMessages = useCallback(async (convId: number) => {
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
     try {
       setLoadingMessages(true);
-      const res = await apiFetch(`/conversations/${convId}`);
+      const res = await apiFetch(`/conversations/${convId}`, { signal: request.signal });
       if (res.ok) {
         const json = await res.json();
         const apiMessages = json.data?.data || json.data || [];
-        setMessages([...apiMessages].reverse());
-      }
-    } catch (e) { /* silently fail */ }
-    finally { setLoadingMessages(false); }
+        if (!request.signal.aborted) setMessages([...apiMessages].reverse());
+      } else throw new Error();
+    } catch {
+      if (!request.signal.aborted) toast.error('Impossible de charger cette conversation.');
+    } finally {
+      if (!request.signal.aborted) setLoadingMessages(false);
+    }
   }, []);
 
   useEffect(() => { fetchConversations(); }, [fetchConversations]);
 
   const handleSelectConv = (id: number) => {
+    if (selected.current !== id) {
+      if (selected.current) drafts.current.set(selected.current, newMessage);
+      selected.current = id;
+      setMessages([]);
+      setEditingMessageId(null);
+      setEditingMessageText('');
+      setNewMessage(drafts.current.get(id) ?? '');
+    }
     setActiveConvId(id);
     setShowChat(true);
     fetchMessages(id);
@@ -105,6 +123,7 @@ export default function MessagesContent() {
           body: JSON.stringify({ content: textToUpdate })
         });
         if (res.ok) {
+          if (selected.current !== activeConvId) return;
           setMessages(prev => prev.map(m => m.id === editingMessageId ? { ...m, content: textToUpdate } : m));
           setEditingMessageId(null);
           setEditingMessageText('');
@@ -127,13 +146,17 @@ export default function MessagesContent() {
       });
       if (res.ok) {
         const data = await res.json();
+        if (selected.current !== activeConvId) {
+          if (drafts.current.get(activeConvId) === newMessage) drafts.current.delete(activeConvId);
+          return;
+        }
         setMessages(prev => {
           if (prev.find(m => m.id === data.data.id)) return prev;
           return [...prev, data.data];
         });
-        setNewMessage('');
-      }
-    } catch (e) { /* silently fail */ }
+        setNewMessage(current => current === newMessage ? '' : current);
+      } else throw new Error();
+    } catch { toast.error('Le message n’a pas été envoyé. Réessayez.'); }
     finally { setSending(false); }
   };
 
@@ -145,7 +168,7 @@ export default function MessagesContent() {
 
   useEffect(() => {
     const convId = searchParams.get('conv');
-    if (convId && conversations.length > 0) {
+    if (convId && /^\d+$/.test(convId) && conversations.length > 0) {
       handleSelectConv(parseInt(convId));
       // Remove query param to clean URL
       window.history.replaceState(null, '', window.location.pathname);
@@ -236,7 +259,7 @@ export default function MessagesContent() {
                   <h2 className="text-lg font-bold text-on-surface mb-3">Messagerie</h2>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant" />
-                    <input type="text" placeholder="Rechercher..." className="w-full pl-10 pr-4 py-2.5 bg-white/60 border border-outline-variant/30 rounded-xl text-sm focus:outline-none focus:border-primary transition-all" />
+                    <input type="text" placeholder="Rechercher…" aria-label="Rechercher une conversation" value={search} onChange={e=>setSearch(e.target.value)} className="w-full pl-10 pr-4 py-2.5 bg-white/60 border border-outline-variant/30 rounded-xl text-sm focus:outline-none focus:border-primary transition-all" />
                   </div>
                 </div>
 
@@ -251,7 +274,7 @@ export default function MessagesContent() {
                       <p className="text-on-surface-variant text-sm text-center">Aucune conversation pour le moment.</p>
                     </div>
                   ) : (
-                    conversations.map((conv) => {
+                    conversations.filter(c=>!search || getOtherParticipant(c)?.nom.toLowerCase().includes(search.toLowerCase())).map((conv) => {
                       const other = getOtherParticipant(conv);
                       const isActive = conv.id === activeConvId;
                       return (
@@ -263,7 +286,7 @@ export default function MessagesContent() {
                         >
                           <div className="flex items-start gap-3">
                             <div className="w-11 h-11 rounded-full overflow-hidden flex-shrink-0 shadow-sm">
-                              <img src={other?.photo ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${other.photo}` : getAvatarUrl(other?.nom || 'Contact')} alt={other?.nom} className="w-full h-full object-cover" />
+                              <img src={getAvatarUrl(other?.nom||'Contact',other?.photo)} alt={other?.nom} className="w-full h-full object-cover" />
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex justify-between items-start">
@@ -275,7 +298,7 @@ export default function MessagesContent() {
                                 </span>
                               </div>
                               <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                                {other?.role === 'entreprise' ? '🏢 Entreprise' : '👤 Étudiant'}
+                                {other?.role === 'entreprise' ? 'Entreprise' : 'Étudiant'}
                               </p>
                             </div>
                           </div>
@@ -311,12 +334,12 @@ export default function MessagesContent() {
                     {/* Chat Header */}
                     <div className="flex items-center gap-3 p-4 border-b border-outline-variant/20">
                       {isMobileView && (
-                        <motion.button whileHover={{ x: -4 }} onClick={() => setShowChat(false)} className="mr-1">
+                        <motion.button aria-label="Retour aux conversations" whileHover={{ x: -4 }} onClick={() => setShowChat(false)} className="mr-1">
                           <ArrowLeft className="w-5 h-5 text-on-surface-variant" />
                         </motion.button>
                       )}
                       <div className="w-10 h-10 rounded-full overflow-hidden">
-                        <img src={otherParticipant?.photo ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${otherParticipant.photo}` : getAvatarUrl(otherParticipant?.nom || 'Contact')} alt={otherParticipant?.nom} className="w-full h-full object-cover" />
+                        <img src={getAvatarUrl(otherParticipant?.nom||'Contact',otherParticipant?.photo)} alt={otherParticipant?.nom} className="w-full h-full object-cover" />
                       </div>
                       <div>
                         <h3 className="font-bold text-on-surface text-sm">{otherParticipant?.nom || 'Conversation'}</h3>
@@ -325,7 +348,7 @@ export default function MessagesContent() {
                     </div>
 
                     {/* Messages */}
-                    <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    <div className="flex flex-col flex-1 overflow-y-auto p-4 space-y-3">
                       {loadingMessages ? (
                         <div className="flex justify-center p-8">
                           <Loader2 className="w-8 h-8 text-primary animate-spin" />
@@ -343,22 +366,20 @@ export default function MessagesContent() {
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               className={`flex flex-col max-w-[80%] ${isMe ? 'self-end items-end' : 'self-start items-start'} relative group`}
-                              onMouseEnter={() => setHoveredMessageId(msg.id)}
-                              onMouseLeave={() => setHoveredMessageId(null)}
                             >
                               <div className="flex items-center gap-2">
-                                {isMe && hoveredMessageId === msg.id && !msg.is_read && (
-                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button onClick={() => { setEditingMessageId(msg.id); setEditingMessageText(msg.content); setNewMessage(''); }} className="w-6 h-6 flex items-center justify-center rounded-full bg-surface-container hover:bg-primary hover:text-white text-on-surface-variant transition-colors" title="Modifier">
+                                {isMe && !msg.is_read && (
+                                  <div className="flex items-center gap-1 md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                                    <button aria-label="Modifier le message" onClick={() => { setEditingMessageId(msg.id); setEditingMessageText(msg.content); setNewMessage(''); }} className="w-6 h-6 flex items-center justify-center rounded-full bg-surface-container hover:bg-primary hover:text-white text-on-surface-variant transition-colors" title="Modifier">
                                       <span className="material-symbols-outlined text-[12px]">edit</span>
                                     </button>
-                                    <button onClick={() => handleDelete(msg.id)} className="w-6 h-6 flex items-center justify-center rounded-full bg-surface-container hover:bg-error hover:text-white text-on-surface-variant transition-colors" title="Supprimer">
+                                    <button aria-label="Supprimer le message" onClick={() => handleDelete(msg.id)} className="w-6 h-6 flex items-center justify-center rounded-full bg-surface-container hover:bg-error hover:text-white text-on-surface-variant transition-colors" title="Supprimer">
                                       <span className="material-symbols-outlined text-[12px]">delete</span>
                                     </button>
                                   </div>
                                 )}
                                 <div className={`p-4 rounded-3xl ${isMe ? 'bg-primary text-white rounded-br-sm shadow-primary/20 shadow-lg' : 'bg-white border border-outline-variant/30 text-on-surface rounded-bl-sm shadow-sm'}`}>
-                                  <p className="text-[15px] leading-relaxed">{msg.content}</p>
+                                  <p className="text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{msg.content}</p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-1 mt-1.5 px-2">
@@ -389,7 +410,7 @@ export default function MessagesContent() {
                               </button>
                             </div>
                             <textarea 
-                              value={editingMessageText}
+                              aria-label="Modifier votre message" value={editingMessageText}
                               onChange={e => setEditingMessageText(e.target.value)}
                               onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                               className="w-full bg-transparent border-none focus:ring-0 text-sm p-1 outline-none custom-scrollbar min-h-[40px] resize-none"
@@ -400,7 +421,7 @@ export default function MessagesContent() {
                         )}
                         {!editingMessageId && (
                           <textarea
-                            placeholder="Écrivez votre message..."
+                            aria-label="Votre message" placeholder="Écrivez votre message..."
                             value={newMessage}
                             onChange={e => setNewMessage(e.target.value)}
                             onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
@@ -409,7 +430,7 @@ export default function MessagesContent() {
                           />
                         )}
                         <motion.button
-                          type="submit"
+                          type="submit" aria-label={editingMessageId ? "Enregistrer la modification" : "Envoyer le message"}
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}
                           disabled={editingMessageId ? !editingMessageText.trim() || sending : !newMessage.trim() || sending}
