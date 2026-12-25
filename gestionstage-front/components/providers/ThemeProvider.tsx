@@ -1,5 +1,6 @@
 'use client';
 
+import { MotionConfig } from 'framer-motion';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 
 export default function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -10,7 +11,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
       enableSystem={false}
       disableTransitionOnChange={false}
     >
-      {children}
+      <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </NextThemesProvider>
   );
 }

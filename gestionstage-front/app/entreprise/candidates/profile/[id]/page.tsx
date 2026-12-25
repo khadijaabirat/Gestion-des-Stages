@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getAvatarUrl } from '@/lib/api';
 
 interface Skill {
   id: number;
@@ -80,9 +80,7 @@ export default function StudentProfilePage() {
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [params.id, mouseX, mouseY]);
 
-  const photoUrl = profile?.photo
-    ? `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${profile.photo}`
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.nom || 'U')}&background=6366f1&color=fff&bold=true&size=200`;
+  const photoUrl = getAvatarUrl(profile?.nom || 'U', profile?.photo);
 
   if (isLoading) {
     return (

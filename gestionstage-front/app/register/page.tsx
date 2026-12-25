@@ -6,6 +6,6 @@ export const metadata: Metadata = {
   description: 'Propulsez votre avenir professionnel avec NexusIntern',
 };
 
-export default function RegisterPage() {
-  return <RegisterForm />;
+export default function RegisterPage({searchParams}:{searchParams:{type?:string;role?:string}}) {
+  return <RegisterForm initialCompany={['company','entreprise'].includes(searchParams.type || searchParams.role || '')}/>;
 }

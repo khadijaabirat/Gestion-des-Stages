@@ -44,7 +44,8 @@ class AdminController extends Controller
         }
 
         return response()->json([
-            'data' => $query->orderBy('created_at', 'desc')->paginate(10)
+            'data' => $query->orderByDesc('created_at')->orderByDesc('id')->paginate(10)
+                ->appends($request->only(['role', 'search', 'status']))
             ], 200);
     }
 
@@ -131,6 +132,7 @@ class AdminController extends Controller
        $offres = OffreStage::withTrashed()
             ->with('entreprise:id,nom,email')
             ->orderBy('created_at', 'desc')
+            ->orderByDesc('id')
             ->paginate(10);
 
         return response()->json(['data' => $offres], 200);
@@ -273,10 +275,51 @@ class AdminController extends Controller
     }
 
    //STATISTIQUES  
-    public function getStats()
+    public function getStats(Request $request)
     {
+        $filters = $request->validate([
+            'period' => 'nullable|in:7j,30j,12m',
+            'filiere' => 'nullable|string|max:255',
+            'location' => 'nullable|string|max:255',
+        ]);
+        $period = $filters['period'] ?? '30j';
+        $monthly = $period === '12m';
+        $count = $monthly ? 12 : ($period === '7j' ? 7 : 30);
+        $start = $monthly ? today()->startOfMonth()->subMonths(11) : today()->subDays($count - 1);
+        $students = User::where('role', 'etudiant')
+            ->when($filters['filiere'] ?? null, fn ($q, $value) => $q->where('filiere', $value));
+        $offers = OffreStage::query()
+            ->when($filters['location'] ?? null, fn ($q, $value) => $q->where('localisation', $value));
+
+        $aggregate = static function ($query) use ($start, $monthly) {
+            $totals = [];
+            $rows = $query->where('created_at', '>=', $start)
+                ->selectRaw('DATE(created_at) as day_key, COUNT(*) as total')
+                ->groupByRaw('DATE(created_at)')->get();
+            foreach ($rows as $row) {
+                $key = $monthly ? substr($row->day_key, 0, 7) : $row->day_key;
+                $totals[$key] = ($totals[$key] ?? 0) + (int) $row->total;
+            }
+            return $totals;
+        };
+        $signups = $aggregate($students);
+        $published = $aggregate($offers);
+        $series = [];
+        for ($i = 0; $i < $count; $i++) {
+            $date = $monthly ? $start->copy()->addMonths($i) : $start->copy()->addDays($i);
+            $key = $date->format($monthly ? 'Y-m' : 'Y-m-d');
+            $series[] = [
+                'date' => $date->format($monthly ? 'm/y' : 'd/m'),
+                'students' => $signups[$key] ?? 0,
+                'offers' => $published[$key] ?? 0,
+            ];
+        }
+
         return response()->json([
             'data' => [
+                'series' => $series,
+                'filieres' => User::where('role', 'etudiant')->whereNotNull('filiere')->distinct()->orderBy('filiere')->pluck('filiere'),
+                'locations' => OffreStage::distinct()->orderBy('localisation')->pluck('localisation'),
                 'total_etudiants' => User::where('role', 'etudiant')->count(),
                 'total_entreprises' => User::where('role', 'entreprise')->count(),
                 'entreprises_en_attente' => User::where('role', 'entreprise')->where('est_valide', false)->count(),
@@ -304,7 +347,8 @@ class AdminController extends Controller
         }
 
         return response()->json([
-            'data' => $query->orderBy('deleted_at', 'desc')->paginate(10)
+            'data' => $query->orderByDesc('deleted_at')->orderByDesc('id')->paginate(10)
+                ->appends($request->only(['search']))
         ], 200);
     }
 

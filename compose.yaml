@@ -1,0 +1,104 @@
+name: nexusintern
+
+x-laravel: &laravel
+  image: nexusintern-api:local
+  environment:
+    APP_URL: http://localhost:${NEXUS_API_PORT:-8000}
+  env_file:
+    - path: ./backend/docker.env
+      required: false
+  volumes:
+    - runtime:/run/nexus:ro
+    - storage:/var/www/html/storage
+
+services:
+  init:
+    <<: *laravel
+    command: ["php", "docker/init.php"]
+    volumes:
+      - runtime:/run/nexus
+      - database-keys:/run/database-keys
+      - storage:/var/www/html/storage
+
+  db:
+    image: mysql:8.4
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      MYSQL_DATABASE: nexusintern
+      MYSQL_USER: nexus
+      MYSQL_PASSWORD_FILE: /run/database-keys/user
+      MYSQL_ROOT_PASSWORD_FILE: /run/database-keys/root
+    volumes:
+      - database:/var/lib/mysql
+      - database-keys:/run/database-keys:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /run/database-keys/user) mysql -h 127.0.0.1 -u nexus nexusintern -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 20s
+
+  api:
+    <<: *laravel
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "docker/start.sh"]
+    ports: ["127.0.0.1:${NEXUS_API_PORT:-8000}:80"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    <<: *laravel
+    depends_on:
+      api:
+        condition: service_healthy
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=75"]
+    restart: unless-stopped
+
+  reverb:
+    <<: *laravel
+    depends_on:
+      api:
+        condition: service_healthy
+    user: www-data
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',8080)?0:1);"]
+      interval: 15s
+      timeout: 4s
+      retries: 8
+
+  web:
+    build:
+      context: ./gestionstage-front
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${NEXUS_API_PORT:-8000}
+        NEXT_PUBLIC_GOOGLE_ENABLED: ${NEXT_PUBLIC_GOOGLE_ENABLED:-false}
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+    environment:
+      INTERNAL_API_URL: http://api/api
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:3001:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/faq').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      timeout: 6s
+      retries: 8
+
+volumes:
+  database:
+  storage:
+  runtime:
+  database-keys:

@@ -1,7 +1,25 @@
 // Centralized API helper with credentials for Laravel Sanctum SPA
 
-export const API_BASE = 'http://localhost:8000/api';
-export const BACKEND_URL = 'http://localhost:8000'; // Base URL for Sanctum CSRF
+export const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+export const API_BASE = BACKEND_URL + '/api';
+export const serverApi = () => process.env.INTERNAL_API_URL || API_BASE;
+
+export function currentRole() {
+  return typeof document === 'undefined' ? '' :
+    document.cookie.match(/(?:^|; *)userRole=(admin|etudiant|entreprise)(?:;|$)/)?.[1] || '';
+}
+
+export async function signOut() {
+  try {
+    const res = await apiFetch('/logout', {method:'POST'});
+    if (!res.ok) throw new Error();
+    for (const key of ['token','userRole','userName']) document.cookie = key+'=; Max-Age=0; path=/';
+    window.location.assign('/login');
+  } catch {
+    const {toast} = await import('react-hot-toast');
+    toast.error('Déconnexion impossible. Réessayez.');
+  }
+}
 
 export interface ApiErrorResponse {
   message: string;
@@ -66,11 +84,16 @@ export function extractArray(data: any): any[] {
 }
 
 export function getAvatarUrl(name: string, photoUrl?: string | null): string {
-  if (photoUrl) {
-    return photoUrl.startsWith('http') ? photoUrl : `${API_BASE.replace('/api', '')}${photoUrl}`;
-  }
-  const encoded = encodeURIComponent(name || 'User');
-  return `https://ui-avatars.com/api/?name=${encoded}&background=a53b22&color=fff&size=128`;
+  if (photoUrl) return fileUrl(photoUrl);
+  const initials = (name || '?').split(/\s+/).map(word=>word[0]).join('').slice(0,2).toUpperCase().replace(/[<>&]/g,'');
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="100%" height="100%" fill="#ece8ff"/><text x="48" y="61" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="bold" fill="#482f9b">'+initials+'</text></svg>'
+  );
+}
+
+export function fileUrl(path: string) {
+  if (/^https?:\/\//i.test(path)) return path;
+  return BACKEND_URL+'/storage/'+path.replace(/^\/?(storage\/)?/,'');
 }
 
 // 4. Fonctions de rétrocompatibilité pour éviter les erreurs de build

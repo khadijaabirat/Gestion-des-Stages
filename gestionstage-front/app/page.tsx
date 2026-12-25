@@ -1,3 +1,9 @@
+import { serverApi } from '@/lib/api';
+import { demoCompanyName } from '@/lib/demoCompanies';
+import { LandingMotion, PartnerBand } from '@/components/home/LandingMotion';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import 'lenis/dist/lenis.css';
+import './landing.css';
 import Hero from '@/components/home/Hero';
 import Stats from '@/components/home/Stats';
 import ProcessRoadmap from '@/components/home/ProcessRoadmap';
@@ -11,10 +17,12 @@ import Testimonials from '@/components/home/Testimonials';
 import CTA from '@/components/home/CTA';
 import CustomCursor from '@/components/ui/CustomCursor';
 
+export const dynamic = 'force-dynamic';
+
 async function getHomeData() {
   try {
-    const res = await fetch('http://localhost:8000/api/home/data', {
-      next: { revalidate: 60 }, // Revalidate every 60 seconds
+    const res = await fetch(serverApi() + '/home/data', {
+      cache: 'no-store', signal: AbortSignal.timeout(8000),
       headers: { 'Accept': 'application/json' },
     });
     if (!res.ok) return null;
@@ -27,30 +35,30 @@ async function getHomeData() {
 
 export default async function HomePage() {
   const data = await getHomeData();
+  const cityCount = data?.cities?.length;
+  const partners = data?.partners?.map((partner: { nom: string }) => ({
+    ...partner, nom: demoCompanyName(partner.nom),
+  }));
+  const offers = data?.recent_offres?.map((offer: { entreprise: string }) => ({
+    ...offer, entreprise: demoCompanyName(offer.entreprise),
+  }));
 
   return (
     <>
       <CustomCursor />
-      {/* Aurora Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-primary/20 blur-[120px] mix-blend-screen opacity-50 animate-pulse" style={{ animationDuration: '8s' }} />
-        <div className="absolute top-[20%] -right-[10%] w-[40%] h-[50%] rounded-full bg-secondary/20 blur-[120px] mix-blend-screen opacity-50 animate-pulse" style={{ animationDuration: '10s' }} />
-        <div className="absolute -bottom-[20%] left-[20%] w-[60%] h-[50%] rounded-full bg-tertiary/20 blur-[120px] mix-blend-screen opacity-50 animate-pulse" style={{ animationDuration: '12s' }} />
-      </div>
-
-      <main className="flex-grow pt-28 pb-0 relative z-10">
-        <Hero />
-        <Stats stats={data?.stats} />
+      <LandingMotion>
+        <Hero cityCount={cityCount} count={data?.stats?.offres} featured={offers?.[0]} />
+        <Stats stats={data?.stats} cityCount={cityCount} />
         <ProcessRoadmap />
-        <Partners partners={data?.partners} />
-        <TopEntreprises entreprises={data?.partners} />
-        <FeaturedOpportunities offres={data?.recent_offres} />
+        {partners?.length > 0 && <PartnerBand><Partners partners={partners} /></PartnerBand>}
+        <TopEntreprises entreprises={partners} />
+        <FeaturedOpportunities offres={offers} total={data?.stats?.offres} />
         <SmartMatching />
         <GlobalEcosystem />
         <Testimonials />
         <ProMentorship />
         <CTA />
-      </main>
+      </LandingMotion>
     </>
   );
 }

@@ -3,7 +3,8 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
   // Try to get role from cookies (since we use Sanctum, we don't have a raw token anymore)
-  const role = request.cookies.get('userRole')?.value;
+  const value = request.cookies.get('userRole')?.value;
+  const role = value && ['admin','entreprise','etudiant'].includes(value) ? value : undefined;
   const path = request.nextUrl.pathname;
 
   // Protect private routes (dashboards)

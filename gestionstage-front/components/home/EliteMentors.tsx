@@ -1,14 +1,14 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import Image from 'next/image';
+import Avatar from '@/components/ui/Avatar';
 import { Calendar, Star } from 'lucide-react';
 
 export default function EliteMentors() {
   const mentors = [
-    { name: 'Sophie Laurent', role: 'Directrice IA', company: 'Google DeepMind', color: 'from-blue-500 to-indigo-600', img: 'https://i.pravatar.cc/150?u=sophie@google.com&s=150', rating: 4.9 },
-    { name: 'Marc Dubois', role: 'VP Engineering', company: 'Meta', color: 'from-purple-500 to-fuchsia-600', img: 'https://i.pravatar.cc/150?u=marc@meta.com&s=150', rating: 5.0 },
-    { name: 'Elena Rostova', role: 'Lead Product Manager', company: 'NVIDIA', color: 'from-primary to-tertiary', img: 'https://i.pravatar.cc/150?u=elena@nvidia.com&s=150', rating: 4.8 }
+    { name: 'Sophie Laurent', role: 'Directrice IA', company: 'Google DeepMind', color: 'from-blue-500 to-indigo-600', rating: 4.9 },
+    { name: 'Marc Dubois', role: 'VP Engineering', company: 'Meta', color: 'from-purple-500 to-fuchsia-600', rating: 5.0 },
+    { name: 'Elena Rostova', role: 'Lead Product Manager', company: 'NVIDIA', color: 'from-primary to-tertiary', rating: 4.8 }
   ];
 
   return (
@@ -64,7 +64,7 @@ export default function EliteMentors() {
             
             <div className="relative w-32 h-32 rounded-[2rem] mb-6 shadow-xl overflow-hidden group-hover:scale-105 transition-transform duration-500">
               <div className="absolute inset-0 border-2 border-white/20 rounded-[2rem] z-10" />
-              <Image src={mentor.img} alt={mentor.name} fill className="object-cover" />
+              <Avatar name={mentor.name} className="w-full h-full object-cover" />
             </div>
             
             <h3 className="font-heading text-2xl font-bold text-on-background mb-1">{mentor.name}</h3>

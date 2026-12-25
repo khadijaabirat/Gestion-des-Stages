@@ -367,13 +367,7 @@ export default function AdminSkillsContent() {
 
       
 
-      {/* Mobile Top Header */}
-      <div className="md:hidden flex justify-between items-center p-4 bg-surface/80 backdrop-blur-md sticky top-0 z-40 border-b border-outline-variant/20">
-        <h2 className="font-heading text-primary font-bold text-xl">NexusIntern Admin</h2>
-        <button className="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center text-primary">
-          <span className="material-symbols-outlined">menu</span>
-        </button>
-      </div>
+
 
       <main className="w-full p-4 md:p-10 min-h-screen relative z-10 flex flex-col max-w-[1600px] mx-auto">
         

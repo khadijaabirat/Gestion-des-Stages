@@ -33,6 +33,9 @@ export default function AdminOffersContent() {
   // State
   const [offers, setOffers] = useState<Offer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [city, setCity] = useState('');
+  const [duration, setDuration] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<OfferStatus | 'Toutes'>('Toutes');
   
@@ -53,9 +56,16 @@ export default function AdminOffersContent() {
     setIsLoading(true);
     try {
       const response = await apiFetch('/admin/offres');
+      if (!response.ok) throw new Error('Chargement impossible');
       if (response.ok) {
         const data = await response.json();
-        const mapped = data.data.data.map((o: any) => {
+        const rows = [...data.data.data];
+        for (let page = 2; page <= data.data.last_page; page++) {
+          const next = await apiFetch('/admin/offres?page=' + page);
+          if (!next.ok) throw new Error('Page indisponible');
+          rows.push(...(await next.json()).data.data);
+        }
+        const mapped = rows.map((o: any) => {
           let currentStatus: OfferStatus = o.statut === 'draft' ? 'En attente' : (o.statut === 'published' ? 'Approuvée' : 'Rejetée');
           
           if (o.deleted_at) {
@@ -120,9 +130,10 @@ export default function AdminOffersContent() {
       const matchesSearch = offer.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                             offer.company.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'Toutes' || offer.status === statusFilter;
-      return matchesSearch && matchesStatus;
+      return matchesSearch && matchesStatus && (!city || city === offer.location)
+        && (!duration || duration === offer.type);
     });
-  }, [offers, searchQuery, statusFilter]);
+  }, [offers, searchQuery, statusFilter, city, duration]);
 
   // Actions
   const handleRejectClick = (offer: Offer) => {
@@ -216,13 +227,7 @@ export default function AdminOffersContent() {
         className="fixed bottom-0 -left-20 w-[45vw] h-[45vw] bg-secondary/5 rounded-full blur-[120px] pointer-events-none -z-10"
       />
 
-      {/* Mobile Top Header */}
-      <div className="md:hidden flex justify-between items-center p-4 bg-surface/80 backdrop-blur-md sticky top-0 z-40 border-b border-outline-variant/20">
-        <h2 className="font-heading text-primary font-bold text-xl">NexusIntern Admin</h2>
-        <button className="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center text-primary">
-          <span className="material-symbols-outlined">menu</span>
-        </button>
-      </div>
+
 
       <main className="w-full p-4 md:p-10 min-h-screen relative z-10 flex flex-col max-w-[1600px] mx-auto">
         
@@ -242,16 +247,32 @@ export default function AdminOffersContent() {
           </div>
           
           <div className="flex items-center gap-3 w-full md:w-auto">
-            <motion.button 
+            <motion.button type="button" aria-expanded={expanded} onClick={() => setExpanded(open => !open)}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-white border border-outline-variant/30 text-on-surface font-label-caps font-bold py-3 px-6 rounded-xl shadow-sm hover:bg-surface-container-low transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">filter_list</span>
-              Filtrage Avancé
+              Filtres avancés {city || duration ? '•' : ''}
             </motion.button>
           </div>
         </motion.header>
+
+        {expanded && <div className="glass-panel p-4 flex flex-wrap gap-4 items-end rounded-2xl mb-5">
+          <label className="grid gap-1 text-sm font-bold">Ville
+            <select className="bg-surface rounded-xl p-3" value={city} onChange={e => setCity(e.target.value)}>
+              <option value="">Toutes les villes</option>
+              {Array.from(new Set(offers.map(o => o.location))).sort().map(v => <option key={v}>{v}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-bold">Durée
+            <select className="bg-surface rounded-xl p-3" value={duration} onChange={e => setDuration(e.target.value)}>
+              <option value="">Toutes les durées</option>
+              {Array.from(new Set(offers.map(o => o.type))).sort((a,b) => a.localeCompare(b,'fr',{numeric:true})).map(v => <option key={v}>{v}</option>)}
+            </select>
+          </label>
+          <button type="button" className="action-sub" onClick={() => { setCity(''); setDuration(''); setSearchQuery(''); setStatusFilter('Toutes'); }}>Réinitialiser</button>
+        </div>}
 
         {/* Filters & Controls */}
         <motion.div 
@@ -262,7 +283,7 @@ export default function AdminOffersContent() {
         >
           {/* Status Tabs */}
           <div className="flex p-1 bg-surface-container-low rounded-xl border border-outline-variant/30 w-full md:w-auto overflow-x-auto custom-scrollbar">
-            {['Toutes', 'En attente', 'Approuvée', 'Expirée', 'Supprimée'].map((status) => (
+            {['Toutes', 'En attente', 'Approuvée', 'Rejetée', 'Expirée', 'Supprimée'].map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status as any)}

@@ -21,7 +21,6 @@ interface Candidate {
   cvUrl?: string;
   skills: string[];
   userId: string;
-  matchScore: number;
   filiere?: string;
   niveauEtude?: string;
   bio?: string;
@@ -88,7 +87,6 @@ export default function EntrepriseOfferCandidatesContent({ offerId }: Entreprise
           cvUrl: cand.cv_file_snapshot ? `${API_BASE.replace('/api', '')}/storage/${cand.cv_file_snapshot}` : (cand.cv?.file_path ? `${API_BASE.replace('/api', '')}/storage/${cand.cv.file_path}` : undefined),
           skills: [], // We might not have skills directly attached in this endpoint
           userId: cand.etudiant?.user_id || cand.user_id,
-          matchScore: Math.floor(Math.random() * (98 - 60 + 1) + 60), // Simulate match score if not backend generated
           filiere: cand.etudiant?.filiere || undefined,
           niveauEtude: cand.etudiant?.niveau_etude || undefined,
           bio: cand.etudiant?.bio || undefined,
@@ -152,7 +150,7 @@ export default function EntrepriseOfferCandidatesContent({ offerId }: Entreprise
                             c.skills.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesStatus = statusFilter === 'Tous' || c.status === statusFilter;
       return matchesSearch && matchesStatus;
-    }).sort((a, b) => b.matchScore - a.matchScore);
+    }).sort((a, b) => new Date(b.appliedDate).getTime()-new Date(a.appliedDate).getTime());
   }, [candidates, searchQuery, statusFilter]);
 
   const updateCandidateStatus = async (candidateId: string, backendStatus: 'accepte' | 'refuse') => {
@@ -187,12 +185,7 @@ export default function EntrepriseOfferCandidatesContent({ offerId }: Entreprise
     }
   };
 
-  const getMatchScoreColor = (score: number) => {
-    if (score >= 90) return 'text-green-500';
-    if (score >= 70) return 'text-blue-500';
-    if (score >= 50) return 'text-yellow-500';
-    return 'text-red-500';
-  };
+
 
   const downloadCv = async (candidatureId: string) => {
     try {
@@ -402,7 +395,6 @@ export default function EntrepriseOfferCandidatesContent({ offerId }: Entreprise
                           {candidate.status}
                         </span>
                         <div className="flex items-center gap-1 bg-surface-container-low px-2 py-0.5 rounded border border-outline-variant/20">
-                          <span className={`text-xs font-bold ${getMatchScoreColor(candidate.matchScore)}`}>{candidate.matchScore}% Match</span>
                         </div>
                       </div>
                     </div>

@@ -1,0 +1,127 @@
+.offer-detail {
+  max-width: 900px;
+  padding: clamp(24px, 3vw, 46px) 0 72px;
+  overflow-wrap: anywhere;
+  container: offer / inline-size;
+}
+.offer-detail .offer-back, .offer-detail section a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 44px;
+  color: var(--brand);
+}
+.offer-detail .offer-back { margin-bottom: 14px; color: var(--muted) }
+.offer-detail .offer-back svg { transition: transform .2s ease-out }
+.offer-detail .offer-back:hover { color: var(--brand) }
+.offer-detail .offer-back:hover svg { transform: translateX(-4px) }
+.offer-detail > :is(article, section) { padding: clamp(20px, 4vw, 38px); margin-bottom: 20px }
+.offer-detail > article { box-shadow: var(--lift) }
+.offer-detail article :is(header, dt, .offer-status) { display: flex; align-items: center; gap: 8px }
+.offer-detail article header { color: var(--brand); flex-wrap: wrap }
+.offer-detail article header img { border-radius: 16px; height: 58px; object-fit: cover; margin-right: 6px; background: var(--wash) }
+.offer-detail .offer-status {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 20px;
+  padding: 7px 13px;
+  background: var(--canvas);
+  color: var(--muted);
+}
+.offer-detail .offer-status[data-open=true] { background: var(--wash); color: var(--brand) }
+.offer-detail .offer-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.offer-detail h1 {
+  font-size: clamp(27px, 4.5vw, 42px);
+  letter-spacing: -.045em;
+  font-weight: 800;
+  line-height: 1.18;
+  margin-block: 24px;
+  text-wrap: balance;
+}
+.offer-detail dl {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 20px;
+}
+.offer-detail dt { color: var(--muted); font-size: 13px; font-weight: 600 }
+.offer-detail dt svg { color: var(--brand) }
+.offer-detail dd { font-size: 15px; font-weight: 700; margin-top: 5px }
+.offer-detail :is(article,dialog) .action { margin-top: 24px; min-height: 50px; white-space: normal; text-align: center }
+.offer-detail h2 { font-size: clamp(20px, 2vw, 23px); font-weight: 750; letter-spacing: -.035em; line-height: 1.3 }
+.offer-detail section p { font-size: clamp(15px, 1.35vw, 17px); color: var(--muted); white-space: pre-wrap; line-height: 1.8; margin-top: 14px }
+.offer-detail section a { margin-top: 12px }
+.offer-detail section a:hover { text-decoration: underline; text-underline-offset: 4px }
+body:has(.application-dialog[open]) { overflow: hidden }
+.offer-detail .application-dialog {
+  margin: auto;
+  padding: clamp(18px, 4vw, 32px);
+  width: min(510px, 92vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  box-shadow: 0 20px 64px #021c1c33;
+  font-size: 14px;
+}
+.application-dialog::backdrop { background: #021c1c9c }
+.application-dialog .icon-action { position: absolute; top: 10px; right: 10px }
+.application-dialog h2 { padding-right: 32px; margin-bottom: 9px }
+.application-dialog p { color: var(--muted); line-height: 1.6 }
+.application-dialog fieldset { margin-block: 22px }
+.application-dialog fieldset :is(a, button) { display: inline-block; font-weight: 700; color: var(--brand); padding: 10px 0 }
+.application-dialog legend, .application-dialog form > label { display: block; font-weight: 700; margin-bottom: 10px }
+.application-dialog form > label span { color: var(--muted); font-weight: 500 }
+.application-dialog fieldset label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.application-dialog fieldset label + label { margin-top: 8px }
+.application-dialog fieldset label[data-active=true] { border-color: var(--brand); background: var(--wash) }
+.application-dialog input { accent-color: var(--brand); flex-shrink: 0; width: 17px; height: 17px }
+.application-dialog fieldset small { color: var(--brand); margin-left: auto; white-space: nowrap }
+.application-dialog .cv-empty { display: grid; justify-items: center; gap: 7px; color: var(--muted) }
+.application-dialog textarea {
+  display: block;
+  resize: vertical;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 14px;
+  width: 100%;
+  background: var(--canvas);
+  min-height: 96px;
+  font-size: 16px;
+}
+.application-dialog .application-error { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: #962e18; background: #fff1ea; border-radius: 10px; padding: 12px }
+.application-dialog .action { width: 100% }
+.application-dialog .application-success { text-align: center; padding-block: 22px 6px }
+.application-dialog .application-success h2 { padding-right: 0 }
+.application-success > svg { margin: 0 auto 20px; color: var(--brand) }
+
+@container offer (max-width: 620px) {
+  .offer-detail dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px }
+  .offer-detail article header img { width: 44px; height: 44px; border-radius: 12px; margin-right: 0 }
+  .offer-detail article header { font-size: 14px }
+  .offer-detail .offer-status { font-size: 12px; padding: 6px 10px }
+  .offer-detail article .action { width: 100%; padding-inline: 10px }
+  .offer-detail dd { font-size: 14px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .offer-detail > section { animation: offer-in .4s .05s cubic-bezier(.16,.8,.32,1) backwards }
+  .offer-detail > section + section { animation-delay: .12s }
+  .application-dialog[open] { animation: offer-in .23s cubic-bezier(.16,.8,.32,1) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .offer-detail .offer-back:hover svg { transform: none }
+}
+@keyframes offer-in { from { opacity: .3; transform: translateY(9px) } }

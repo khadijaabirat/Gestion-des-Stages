@@ -1,0 +1,99 @@
+.menu :global(.rail-inner) {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #35605b transparent;
+}
+.menu :global(.rail-brand) {
+  border-bottom: 1px solid #ffffff1a;
+}
+.menu :global(.rail-brand) button {
+  min-width: 40px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.menu :global(.rail-brand) a svg { flex: none }
+.menu :global(.collapse-rail) {
+  width: 32px;
+  height: 32px;
+  right: -16px;
+  top: 112px;
+  box-shadow: var(--lift);
+}
+.menu nav a[aria-current] {
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+.menu nav a svg { transition: transform .22s cubic-bezier(.21,.9,.3,1) }
+.menu .search { margin-top: 16px }
+.search > svg { color: var(--muted) }
+.search input {
+  min-height: 44px;
+  background: var(--canvas);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.search input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  background-color: var(--paper);
+}
+.menu .search input { font-size: 16px }
+.clear {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 0;
+  inset-block: 0;
+  width: 40px;
+  color: var(--muted);
+}
+.results {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 42px #05252522;
+}
+.results a:focus-visible {
+  background: var(--wash);
+  outline-offset: -3px;
+}
+.results ul { overscroll-behavior: contain }
+.toolbar > div {
+  max-width: 1520px;
+  padding-inline: clamp(18px,2.6vw,40px);
+}
+.toolbar :global(.work-title) { flex-shrink: 0 }
+.toolbar :global(.w-80), .toolbar :global(.w-56) {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 40px #0525251a;
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.toolbar :global(.w-80) :is(button,a):focus-visible { opacity: 1; outline-offset: -2px }
+.toolbar :global(.w-80) > div { border-color: var(--line) }
+.toolbar :global(.w-80) :global(.group) button:focus-visible { opacity: 1 }
+.toolbar :global(.w-80) :global(.group) p { overflow-wrap: anywhere }
+@media (max-width: 767px) {
+  .toolbar > div { padding-inline: 10px }
+  .toolbar :global(.w-80) :global(.group) button { opacity: 1 }
+}
+@media (max-width: 400px) {
+  .menu :global(.rail-brand) { padding: 0 }
+  .menu :global(.rail-brand) a { font-size: 18px }
+  .menu :global(.rail-brand) a svg { width: 30px }
+  .toolbar :global(.icon-action) { display: flex }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .menu nav a:not([aria-current]):hover svg { transform: translateX(2px) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  dialog.menu[open] { animation: slide .23s cubic-bezier(.2,.8,.3,1) }
+  .results { animation: fade .18s ease-out }
+}
+@keyframes slide { from { transform: translateX(-18%); opacity: .6 } }
+@keyframes fade { from { transform: translateY(-4px); opacity: 0 } }
+

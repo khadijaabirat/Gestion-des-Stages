@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion';
 import { Upload, Trash2, Star, Eye, FileText, Loader2, AlertCircle, CheckCircle, X, RotateCcw } from 'lucide-react';
-import { apiFetch, extractArray, getToken, API_BASE } from '@/lib/api';
+import { apiFetch, extractArray, getToken, API_BASE, fileUrl } from '@/lib/api';
 
 interface CV {
   id: number;
@@ -149,7 +149,7 @@ export default function CVManagerContent() {
   };
 
   const handleView = (cv: CV) => {
-    window.open(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/storage/${cv.file_path}`, '_blank');
+    window.open(fileUrl(cv.file_path), '_blank', 'noopener,noreferrer');
   };
 
   return (

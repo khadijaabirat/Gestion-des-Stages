@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { getAvatarUrl } from '@/lib/api';
 import { useState, useEffect } from 'react';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 
@@ -20,7 +21,7 @@ const opportunities = [
     duration: '6 mois',
     salary: '1200â‚¬/mois',
     isNew: true,
-    logo: 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=100&h=100&fit=crop',
+    logo: getAvatarUrl('TechNova Studio'),
     featured: true,
   },
   {
@@ -31,7 +32,7 @@ const opportunities = [
     duration: '4-6 mois',
     salary: null,
     isNew: false,
-    logo: 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?w=100&h=100&fit=crop',
+    logo: getAvatarUrl('EcoFlow Solutions'),
     featured: false,
   },
   {
@@ -42,7 +43,7 @@ const opportunities = [
     duration: '6 mois',
     salary: null,
     isNew: false,
-    logo: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=100&h=100&fit=crop',
+    logo: getAvatarUrl('FinanceTech Hub'),
     featured: false,
   },
 ];

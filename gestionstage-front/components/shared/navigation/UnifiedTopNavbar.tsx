@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useTheme } from 'next-themes';
 import { 
   Bell, 
   Search, 
@@ -20,7 +20,7 @@ import {
   X,
   Menu
 } from 'lucide-react';
-import { apiFetch, getAvatarUrl } from '@/lib/api';
+import { signOut, apiFetch, getAvatarUrl } from '@/lib/api';
 import NavbarSearch from './NavbarSearch';
 import PushNotificationManager from '@/components/ui/PushNotificationManager';
 
@@ -48,14 +48,15 @@ interface UnifiedTopNavbarProps {
 
 export default function UnifiedTopNavbar({ 
   role = 'etudiant',
-  userName = 'Alexandre Dupont',
-  userAvatar = 'https://ui-avatars.com/api/?name=Alexandre+Dupont&background=random',
+  userName = 'Mon compte',
+  userAvatar = getAvatarUrl(userName),
   userRole = 'Étudiant',
   pageTitle,
   onOpenMobileSidebar
 }: UnifiedTopNavbarProps) {
   const [scrolled, setScrolled] = useState(false);
-  const [isDark, setIsDark] = useState(false); // Should be hooked to your theme provider
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -64,7 +65,18 @@ export default function UnifiedTopNavbar({
   const [notifications, setNotifications] = useState<NotificationData[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isMessagesOpen, setIsMessagesOpen] = useState(false);
-  const router = useRouter();
+  useEffect(() => {
+    if (!isMessagesOpen && !isNotificationsOpen && !isProfileOpen) return;
+    function closeDropdown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      document.querySelector<HTMLButtonElement>('header button[aria-expanded="true"]')?.focus();
+      setIsMessagesOpen(false);
+      setIsNotificationsOpen(false);
+      setIsProfileOpen(false);
+    }
+    document.addEventListener('keydown', closeDropdown);
+    return () => document.removeEventListener('keydown', closeDropdown);
+  }, [isMessagesOpen, isNotificationsOpen, isProfileOpen]);
 
   const [navUserName, setNavUserName] = useState(userName);
   const [navUserAvatar, setNavUserAvatar] = useState(userAvatar);
@@ -159,31 +171,9 @@ export default function UnifiedTopNavbar({
     }
   };
 
-  const toggleTheme = () => {
-    setIsDark(!isDark);
-    document.documentElement.classList.toggle('dark');
-  };
+  const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
 
-  const handleLogout = async () => {
-    try {
-      // Obtenir le token des cookies
-      const token = document.cookie.split('; ').find(row => row.startsWith('token='))?.split('=')[1];
-      
-      if (token) {
-        await apiFetch(`/logout`, {
-          method: 'POST'
-        });
-      }
-    } catch (error) {
-      console.error('Logout error', error);
-    } finally {
-      // Effacer les cookies et rediriger quoi qu'il arrive
-      document.cookie = 'token=; Max-Age=0; path=/';
-      document.cookie = 'userRole=; Max-Age=0; path=/';
-      document.cookie = 'userName=; Max-Age=0; path=/';
-      window.location.href = '/login';
-    }
-  };
+  const handleLogout = signOut;
 
   const basePath = role === 'student' ? 'etudiant' : role;
 
@@ -200,17 +190,17 @@ export default function UnifiedTopNavbar({
       <div className="flex items-center justify-between px-4 md:px-8 max-w-7xl mx-auto gap-2">
         
         {/* Left Side: Mobile Menu Button & Page Title */}
-        <div className="flex items-center gap-3 md:gap-4 flex-1">
+        <div className="flex items-center gap-1 md:gap-4 flex-1 min-w-0">
           {onOpenMobileSidebar && (
             <button 
-              onClick={onOpenMobileSidebar}
-              className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors"
+              aria-label="Ouvrir le menu" onClick={onOpenMobileSidebar}
+              className="md:hidden shrink-0 w-10 h-10 flex items-center justify-center rounded-xl text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
           )}
           {pageTitle && (
-            <h1 className="font-heading text-lg md:text-2xl font-extrabold text-on-surface tracking-tight truncate max-w-[200px] md:max-w-none block">
+            <h1 className="font-heading text-lg md:text-2xl font-extrabold text-on-surface tracking-tight truncate max-w-[200px] md:max-w-none block max-[525px]:sr-only">
               {pageTitle}
             </h1>
           )}
@@ -222,20 +212,21 @@ export default function UnifiedTopNavbar({
         </div>
 
         {/* Right Side: Actions & Profile */}
-        <div className="flex items-center gap-2 md:gap-4 justify-end flex-1">
+        <div className="flex items-center gap-1 min-[380px]:gap-2 md:gap-4 justify-end max-md:shrink-0 md:flex-1">
           
           {/* Mobile Search Icon */}
-          <Link href={`/${basePath}/offres`} passHref>
-            <button className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors">
+          <Link href={role === 'student' ? '/etudiant/offres' : '/' + basePath + '/offers'} aria-label="Rechercher une offre" className="md:hidden">
+            <span className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors">
               <Search className="w-5 h-5" />
-            </button>
+            </span>
           </Link>
 
           {/* Push Notification Manager */}
           <PushNotificationManager />
 
           {/* Theme Toggle */}
-          <motion.button 
+          <motion.button aria-label="Changer de thème" aria-pressed={isDark}
+            
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={toggleTheme}
@@ -256,9 +247,11 @@ export default function UnifiedTopNavbar({
 
           {/* Messages */}
           <div className="relative">
-            <motion.button 
+            <motion.button aria-label="Messages" aria-expanded={isMessagesOpen}
+            
               onClick={() => {
                 setIsMessagesOpen(!isMessagesOpen);
+                setIsProfileOpen(false);
                 if (isNotificationsOpen) setIsNotificationsOpen(false);
               }}
               whileHover={{ scale: 1.05 }}
@@ -290,7 +283,7 @@ export default function UnifiedTopNavbar({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute right-0 top-[calc(100%+8px)] w-80 md:w-96 bg-white backdrop-blur-3xl border border-outline-variant/20 shadow-[0_16px_40px_rgba(0,0,0,0.1)] rounded-2xl py-2 z-50 overflow-hidden"
+                    className="fixed inset-x-3 top-20 md:absolute md:left-auto md:right-0 md:top-[calc(100%+8px)] md:w-96 max-h-[calc(100dvh-7rem)] overflow-y-auto bg-white backdrop-blur-3xl border border-outline-variant/20 shadow-[0_16px_40px_rgba(0,0,0,0.1)] rounded-2xl py-2 z-50 overflow-x-hidden"
                   >
                     <div className="px-4 py-3 border-b border-outline-variant/10 flex items-center justify-between">
                       <h3 className="font-bold text-on-surface flex items-center gap-2">
@@ -307,12 +300,10 @@ export default function UnifiedTopNavbar({
                     <div className="max-h-[60vh] overflow-y-auto">
                       {unreadMessagesList.length > 0 ? (
                         unreadMessagesList.map((msg) => (
-                          <div 
+                          <Link
                             key={msg.id}
-                            onClick={() => {
-                              setIsMessagesOpen(false);
-                              router.push(`/${basePath}/messages?conv=${msg.conversation_id}`);
-                            }}
+                            href={`/${basePath}/messages?conv=${msg.conversation_id}`}
+                            onClick={() => setIsMessagesOpen(false)}
                             className="px-4 py-3 border-b border-outline-variant/5 hover:bg-surface-container-lowest transition-colors cursor-pointer flex gap-3 relative overflow-hidden group"
                           >
                             <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
@@ -329,7 +320,7 @@ export default function UnifiedTopNavbar({
                                 {msg.content}
                               </p>
                             </div>
-                          </div>
+                          </Link>
                         ))
                       ) : (
                         <div className="px-4 py-8 text-center flex flex-col items-center">
@@ -359,9 +350,11 @@ export default function UnifiedTopNavbar({
 
           {/* Notifications */}
           <div className="relative">
-            <motion.button 
+            <motion.button aria-label="Notifications" aria-expanded={isNotificationsOpen}
+            
               onClick={() => {
                 setIsNotificationsOpen(!isNotificationsOpen);
+                setIsProfileOpen(false);
                 if (isMessagesOpen) setIsMessagesOpen(false);
               }}
               whileHover={{ scale: 1.05 }}
@@ -394,7 +387,7 @@ export default function UnifiedTopNavbar({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute right-0 top-[calc(100%+8px)] w-80 md:w-96 bg-white backdrop-blur-3xl border border-outline-variant/20 shadow-[0_16px_40px_rgba(0,0,0,0.1)] rounded-2xl py-2 z-50 overflow-hidden"
+                    className="fixed inset-x-3 top-20 md:absolute md:left-auto md:right-0 md:top-[calc(100%+8px)] md:w-96 max-h-[calc(100dvh-7rem)] overflow-y-auto bg-white backdrop-blur-3xl border border-outline-variant/20 shadow-[0_16px_40px_rgba(0,0,0,0.1)] rounded-2xl py-2 z-50 overflow-x-hidden"
                   >
                     <div className="px-4 py-3 border-b border-outline-variant/10 flex items-center justify-between">
                       <h3 className="font-bold text-on-surface flex items-center gap-2">
@@ -450,7 +443,7 @@ export default function UnifiedTopNavbar({
                               {!notif.read_at && (
                                 <button 
                                   onClick={() => markAsRead(notif.id)}
-                                  className="absolute right-4 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white shadow-sm border border-outline-variant/10 flex items-center justify-center text-primary opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary hover:text-white"
+                                  className="absolute right-4 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white shadow-sm border border-outline-variant/10 flex items-center justify-center text-primary md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-primary hover:text-white"
                                   title="Marquer comme lu"
                                 >
                                   <Check className="w-4 h-4" />
@@ -467,7 +460,7 @@ export default function UnifiedTopNavbar({
                     
                     {notifications.length > 0 && (
                       <div className="p-2 border-t border-outline-variant/10 bg-surface-container-lowest/50 text-center">
-                        <Link href={`/${basePath}/notifications`} className="text-xs font-semibold text-primary hover:underline">
+                        <Link href={`/${basePath}/notifications`} onClick={() => setIsNotificationsOpen(false)} className="text-xs font-semibold text-primary hover:underline">
                           Voir toutes les notifications
                         </Link>
                       </div>
@@ -482,11 +475,11 @@ export default function UnifiedTopNavbar({
 
           {/* Profile Dropdown */}
           <div className="relative">
-            <motion.button
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
+            <motion.button aria-label="Mon compte" aria-expanded={isProfileOpen}
+                          onClick={() => { setIsProfileOpen(!isProfileOpen); setIsNotificationsOpen(false); setIsMessagesOpen(false); }}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex items-center gap-3 p-1.5 pr-3 rounded-2xl hover:bg-surface-container-low transition-colors border border-transparent hover:border-outline-variant/20"
+              className="flex items-center gap-3 p-0.5 min-[380px]:p-1.5 min-[380px]:pr-3 rounded-2xl hover:bg-surface-container-low transition-colors border border-transparent hover:border-outline-variant/20"
             >
               <img src={navUserAvatar} alt={navUserName} className="w-9 h-9 rounded-xl object-cover shadow-sm border border-outline-variant/20" />
               <div className="hidden md:flex flex-col items-start text-left">

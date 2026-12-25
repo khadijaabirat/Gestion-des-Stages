@@ -1,16 +1,23 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import useAuthMotion from '@/hooks/useAuthMotion';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Check, Rocket, Zap, Award, User, Briefcase, Target, Shield } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { apiFetch, initCsrfCookie } from '@/lib/api';
 import { toast } from 'react-hot-toast';
 
 type UserRole = 'student' | 'company';
 
 export default function AuthPage() {
+  const [destination, setDestination] = useState('');
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const id = query.get('offre');
+    if (id && /^\d+$/.test(id)) setDestination('?offre=' + id);
+    if (query.has('error')) toast.error('La connexion a échoué. Vérifiez votre compte ou réessayez.');
+  }, []);
   const [role, setRole] = useState<UserRole>('student');
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
@@ -20,36 +27,8 @@ export default function AuthPage() {
   });
   const [validFields, setValidFields] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const router = useRouter();
 
-  // Mouse tracking for effects
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [cursorGlowOpacity, setCursorGlowOpacity] = useState(0);
-
-  // Parallax effect for right side
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const smoothX = useSpring(mouseX, { damping: 50, stiffness: 400 });
-  const smoothY = useSpring(mouseY, { damping: 50, stiffness: 400 });
-  const parallaxX = useTransform(smoothX, [0, typeof window !== 'undefined' ? window.innerWidth : 1000], [-30, 30]);
-  const parallaxY = useTransform(smoothY, [0, typeof window !== 'undefined' ? window.innerHeight : 1000], [-30, 30]);
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      setMousePosition({ x: e.clientX, y: e.clientY });
-      mouseX.set(e.clientX);
-      mouseY.set(e.clientY);
-      setCursorGlowOpacity(1);
-    };
-    const handleMouseLeave = () => setCursorGlowOpacity(0);
-    
-    window.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseleave', handleMouseLeave);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseleave', handleMouseLeave);
-    };
-  }, [mouseX, mouseY]);
+  const { cursorGlowOpacity, background, parallaxX, parallaxY } = useAuthMotion();
 
   const handleBlur = (field: string, value: string) => {
     if (value.trim()) setValidFields(prev => new Set(prev).add(field));
@@ -63,7 +42,7 @@ export default function AuthPage() {
     setIsSubmitting(true);
     
     try {
-      await initCsrfCookie();
+      if (!(await initCsrfCookie()).ok) throw new Error();
 
       const response = await apiFetch('/login', {
         method: 'POST',
@@ -81,24 +60,13 @@ export default function AuthPage() {
       const data = await response.json();
 
       if (response.ok) {
-        const backendRole = data.user?.role || (role === 'student' ? 'etudiant' : 'entreprise');
-
-        if (data.access_token) {
-          document.cookie = `token=${data.access_token}; path=/`;
-          document.cookie = `userRole=${backendRole}; path=/`;
-          document.cookie = `userName=${data.user?.nom || data.user?.prenom || formData.email}; path=/`;
-        } else {
-          document.cookie = `userRole=${backendRole}; path=/`;
-          document.cookie = `userName=${data.user?.nom || data.user?.prenom || formData.email}; path=/`;
-        }
-
-        if (backendRole === 'entreprise') {
-          router.push('/entreprise/dashboard');
-        } else if (backendRole === 'admin') {
-          router.push('/admin/dashboard');
-        } else {
-          router.push('/etudiant/dashboard');
-        }
+        const { role: backendRole, nom } = data.user;
+        document.cookie = 'userRole=' + backendRole + '; Path=/; SameSite=Lax';
+        document.cookie = 'userName=' + encodeURIComponent(nom) + '; Path=/; SameSite=Lax';
+        const offer = new URLSearchParams(window.location.search).get('offre');
+        window.location.assign(backendRole === 'etudiant' && offer && /^\d+$/.test(offer)
+          ? '/etudiant/offres/' + offer
+          : '/' + backendRole + '/dashboard');
       } else {
         toast.error(data.message || 'Identifiants incorrects');
       }
@@ -117,12 +85,12 @@ export default function AuthPage() {
         className="pointer-events-none fixed inset-0 z-50 transition-opacity duration-300 mix-blend-multiply"
         style={{
           opacity: cursorGlowOpacity,
-          background: `radial-gradient(600px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(86,68,208, 0.05), transparent 40%)`
+          background,
         }}
       />
 
       {/* LEFT SIDE - FORM */}
-      <div className="w-full lg:w-[45%] h-screen overflow-y-auto flex flex-col px-8 sm:px-16 lg:px-24 py-12 relative z-10 bg-white/40 backdrop-blur-3xl shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-white/50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
+      <div className="w-full lg:w-[45%] h-screen supports-[height:100dvh]:h-[100dvh] overflow-y-auto flex flex-col px-6 sm:px-16 lg:px-[clamp(2.5rem,5vw,6rem)] py-12 relative z-10 bg-white/40 backdrop-blur-3xl shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-white/50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
         
         {/* Subtle Background Elements */}
         <div className="fixed inset-0 overflow-hidden pointer-events-none z-0 w-full lg:w-[45%]">
@@ -197,7 +165,7 @@ export default function AuthPage() {
             />
             <button
               type="button"
-              onClick={() => setRole('student')}
+              aria-pressed={role === 'student'} onClick={() => setRole('student')}
               className={`flex-1 py-3 text-xs font-bold tracking-wider uppercase z-10 rounded-lg transition-colors duration-300 flex items-center justify-center gap-2 ${
                 role === 'student' ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
               }`}
@@ -207,7 +175,7 @@ export default function AuthPage() {
             </button>
             <button
               type="button"
-              onClick={() => setRole('company')}
+              aria-pressed={role === 'company'} onClick={() => setRole('company')}
               className={`flex-1 py-3 text-xs font-bold tracking-wider uppercase z-10 rounded-lg transition-colors duration-300 flex items-center justify-center gap-2 ${
                 role === 'company' ? 'text-secondary' : 'text-on-surface-variant hover:text-on-surface'
               }`}
@@ -226,13 +194,13 @@ export default function AuthPage() {
               className="space-y-5"
             >
               <div className="relative group">
-                <label className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
+                <label htmlFor="email" className="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">
                   Email {role === 'student' ? 'Étudiant' : 'Professionnel'}
                 </label>
                 <div className="relative">
                   <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50 transition-colors duration-300 ${role === 'student' ? 'group-focus-within:text-primary' : 'group-focus-within:text-secondary'}`} />
                   <input
-                    type="email"
+                    id="email" autoComplete="username" type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     onBlur={(e) => handleBlur('email', e.target.value)}
@@ -259,16 +227,17 @@ export default function AuthPage() {
               {/* Password Field */}
               <div className="relative group">
                 <div className="flex justify-between items-center mb-2">
-                  <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                  <label htmlFor="password" className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider">
                     Mot de passe
                   </label>
-                  <Link href="/forgot-password" className={`text-xs font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary hover:text-primary-container' : 'text-secondary hover:text-secondary-container'}`}>
+                  <Link href="/informations#acces" className={`text-xs font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary hover:text-primary-container' : 'text-secondary hover:text-secondary-container'}`}>
                     Oublié ?
                   </Link>
                 </div>
                 <div className="relative">
                   <Lock className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50 transition-colors duration-300 ${role === 'student' ? 'group-focus-within:text-primary' : 'group-focus-within:text-secondary'}`} />
                   <input
+                    id="password" autoComplete="current-password"
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -283,6 +252,7 @@ export default function AuthPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={showPassword}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50 hover:text-on-surface transition-colors"
                   >
@@ -359,7 +329,7 @@ export default function AuthPage() {
 
           {/* Social Login (LinkedIn) */}
           <AnimatePresence mode="wait">
-            {role === 'student' && (
+            {role === 'student' && process.env.NEXT_PUBLIC_GOOGLE_ENABLED === 'true' && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -403,7 +373,7 @@ export default function AuthPage() {
             className="mt-6 pb-8 text-center text-sm text-on-surface-variant font-medium"
           >
             Pas encore de compte ?{' '}
-            <Link href="/register" className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary' : 'text-secondary'}`}>
+            <Link href={"/register" + destination} className={`font-bold hover:underline transition-colors ${role === 'student' ? 'text-primary' : 'text-secondary'}`}>
               Créer un compte gratuitement
             </Link>
           </motion.p>

@@ -44,7 +44,7 @@ const SuccessRateDial = ({ rate, trend }: { rate: number, trend: string }) => {
       </div>
       
       <p className="text-sm font-medium text-on-surface-variant bg-white/80/30 py-2 rounded-xl">
-        <span className="text-green-600 font-bold">{trend}</span> depuis le mois dernier
+        <span className="text-green-600 font-bold">{trend}</span> candidatures acceptées
       </p>
     </div>
   );
@@ -79,12 +79,16 @@ export default function AdminDashboardContent() {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({period});
+    if (filiere !== 'all') params.set('filiere', filiere);
+    if (location !== 'all') params.set('location', location);
     const fetchDashboardData = async () => {
       try {
         const [statsRes, usersRes, offresRes] = await Promise.all([
-          apiFetch('/admin/stats'),
-          apiFetch('/admin/users?role=entreprise'),
-          apiFetch('/admin/offres')
+          apiFetch('/admin/stats?' + params.toString(), {signal: controller.signal}),
+          apiFetch('/admin/users?role=entreprise', {signal: controller.signal}),
+          apiFetch('/admin/offres', {signal: controller.signal})
         ]);
 
         if (statsRes.ok) {
@@ -107,12 +111,13 @@ export default function AdminDashboardContent() {
       } catch (error) {
         console.error('Error fetching admin dashboard data:', error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchDashboardData();
-  }, []);
+    return () => controller.abort();
+  }, [period, filiere, location]);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -147,7 +152,7 @@ export default function AdminDashboardContent() {
         triggerToast(`Entreprise ${companyName} ${action === 'approuver' ? 'approuvée' : 'rejetée'} avec succès`);
         setKycRequests(prev => prev.filter(e => e.id !== entrepriseId));
         if (action === 'approuver') {
-          setStats((prev: any) => ({ ...prev, entreprises_en_attente: prev.entreprises_en_attente - 1 }));
+          setStats((prev: any) => ({ ...prev, entreprises_en_attente: Math.max(0, (prev?.entreprises_en_attente ?? 1) - 1) }));
         }
       } else {
         triggerToast(`Erreur lors de l'action sur ${companyName}`);
@@ -171,29 +176,9 @@ export default function AdminDashboardContent() {
   const acceptedCandidatures = stats?.candidatures_acceptees || 0;
   const successRate = totalCandidatures > 0 ? Math.round((acceptedCandidatures / totalCandidatures) * 100) : 0;
 
-  // Chart Data Generation based on Real Data and Filter
-  const baseOffers = stats?.total_offres || 0;
-  const baseStudents = stats?.total_etudiants || 0;
-  
-  // Create a realistic growth curve based on the current total and the selected period
-  const dataPointsCount = period === '7j' ? 7 : period === '30j' ? 10 : 12;
-  const labels = period === '7j' ? ['L', 'M', 'M', 'J', 'V', 'S', 'D'] : 
-                 period === '30j' ? ['J1', 'J4', 'J7', 'J10', 'J13', 'J16', 'J19', 'J22', 'J25', 'J30'] : 
-                 ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
-
-  const chartData = labels.map((label, index) => {
-    // Generate an ascending trend that ends at the current real stat value
-    const factor = (index + 1) / dataPointsCount;
-    const modifier = period === '7j' ? 1 : period === '30j' ? 1.5 : 2; 
-    // Filter modifiers
-    const filterModifier = (filiere !== 'all' ? 0.4 : 1) * (location !== 'all' ? 0.6 : 1);
-    
-    return {
-      name: label,
-      Inscriptions: Math.max(1, Math.floor(baseStudents * factor * filterModifier * modifier)),
-      Offres: Math.max(1, Math.floor(baseOffers * factor * filterModifier * modifier)),
-    };
-  });
+  const chartData = (stats?.series ?? []).map((point: { date: string; students: number; offers: number }) => ({
+    name: point.date, Inscriptions: point.students, Offres: point.offers,
+  }));
 
   return (
     <div className="h-full w-full relative overflow-x-hidden bg-surface text-on-surface">
@@ -226,17 +211,6 @@ export default function AdminDashboardContent() {
         className="fixed bottom-10 right-10 w-[30vw] h-[30vw] bg-tertiary/10 rounded-full blur-[120px] pointer-events-none -z-10"
       />
 
-      {/* Mobile Top Header */}
-      <div className="md:hidden flex justify-between items-center p-4 bg-surface/80 backdrop-blur-md sticky top-0 z-40 border-b border-outline-variant/20">
-        <h2 className="font-heading text-primary font-bold text-xl">NexusIntern Admin</h2>
-        <button 
-          onClick={() => triggerToast("Menu mobile à venir")}
-          className="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center text-primary"
-        >
-          <span className="material-symbols-outlined">menu</span>
-        </button>
-      </div>
-
       <main className="w-full p-4 md:p-10 min-h-screen relative z-10 flex flex-col perspective-1000">
         {/* Header & Dynamic Filters */}
         <motion.header 
@@ -257,7 +231,7 @@ export default function AdminDashboardContent() {
             <div className="flex items-center gap-2 px-2 border-r border-outline-variant/30">
               <span className="material-symbols-outlined text-sm text-outline">calendar_month</span>
               <select 
-                value={period} onChange={(e) => setPeriod(e.target.value)}
+                aria-label="Période" value={period} onChange={(e) => setPeriod(e.target.value)}
                 className="bg-transparent text-sm font-bold text-on-surface focus:outline-none cursor-pointer"
               >
                 <option value="7j">7 Derniers Jours</option>
@@ -268,25 +242,21 @@ export default function AdminDashboardContent() {
             <div className="flex items-center gap-2 px-2 border-r border-outline-variant/30">
               <span className="material-symbols-outlined text-sm text-outline">school</span>
               <select 
-                value={filiere} onChange={(e) => setFiliere(e.target.value)}
+                aria-label="Filière des étudiants" value={filiere} onChange={(e) => setFiliere(e.target.value)}
                 className="bg-transparent text-sm font-bold text-on-surface focus:outline-none cursor-pointer w-24 overflow-hidden text-ellipsis"
               >
                 <option value="all">Toutes Filières</option>
-                <option value="it">Informatique</option>
-                <option value="design">Design</option>
-                <option value="marketing">Marketing</option>
+                {stats?.filieres?.map((field: string) => <option key={field} value={field}>{field}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-2 px-2">
               <span className="material-symbols-outlined text-sm text-outline">location_on</span>
               <select 
-                value={location} onChange={(e) => setLocation(e.target.value)}
+                aria-label="Ville des offres" value={location} onChange={(e) => setLocation(e.target.value)}
                 className="bg-transparent text-sm font-bold text-on-surface focus:outline-none cursor-pointer w-24 overflow-hidden text-ellipsis"
               >
-                <option value="all">Monde Entier</option>
-                <option value="remote">À Distance</option>
-                <option value="fr">France</option>
-                <option value="ma">Maroc</option>
+                <option value="all">Toutes les villes</option>
+                {stats?.locations?.map((city: string) => <option key={city} value={city}>{city}</option>)}
               </select>
             </div>
           </div>
@@ -368,7 +338,7 @@ export default function AdminDashboardContent() {
             className="bg-white/70 backdrop-blur-xl border border-white/80 shadow-lg rounded-[2rem] p-8 md:col-span-4 flex flex-col justify-between group hover:-translate-y-1 transition-all duration-500 relative overflow-hidden"
           >
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 bg-primary/10 rounded-full blur-[60px] pointer-events-none transition-transform duration-1000 group-hover:scale-150" />
-            <SuccessRateDial rate={successRate} trend={"+5.2%"} />
+            <SuccessRateDial rate={successRate} trend={acceptedCandidatures + " sur " + totalCandidatures} />
           </motion.div>
 
           {/* KYC Validation (4 cols) */}
@@ -485,7 +455,7 @@ export default function AdminDashboardContent() {
                     </div>
                     <h4 className="font-bold text-md text-on-surface mt-2 leading-tight line-clamp-2" title={offer.titre}>{offer.titre}</h4>
                     <p className="text-xs text-on-surface-variant mt-2 font-medium">
-                      {offer.entreprise?.nom || 'Entreprise inconnue'} â€¢ {offer.ville || 'À distance'}
+                      {offer.entreprise?.nom || 'Entreprise inconnue'} · {offer.localisation || 'À distance'}
                     </p>
                   </div>
                 </motion.div>

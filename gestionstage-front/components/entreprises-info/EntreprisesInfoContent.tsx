@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck, Zap, Users, BarChart3, Building, ArrowRight, CheckCircle2, Clock, XCircle, Activity } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
+import Photo from '@/components/ui/Photo';
 import { apiFetch } from '@/lib/api';
 
 const FEATURES = [
@@ -80,22 +80,22 @@ export default function EntreprisesInfoContent() {
           
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link href="/register?type=entreprise">
-              <motion.button
+              <motion.span
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="bg-primary text-white px-8 py-4 rounded-full font-bold shadow-[0_10px_30px_rgba(var(--primary-rgb),0.3)] hover:shadow-[0_15px_40px_rgba(var(--primary-rgb),0.5)] transition-all flex items-center gap-2 w-full sm:w-auto justify-center"
               >
                 Publier une offre <ArrowRight className="w-5 h-5" />
-              </motion.button>
+              </motion.span>
             </Link>
             <Link href="/offres">
-              <motion.button
+              <motion.span
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="bg-surface-variant/30 text-on-surface font-bold px-8 py-4 rounded-full hover:bg-surface-variant/50 transition-all w-full sm:w-auto justify-center"
               >
                 Explorer la plateforme
-              </motion.button>
+              </motion.span>
             </Link>
           </div>
         </motion.div>
@@ -115,12 +115,7 @@ export default function EntreprisesInfoContent() {
         >
           <div className="absolute inset-0 bg-gradient-to-br from-secondary/5 to-transparent z-10 pointer-events-none" />
           <div className="relative w-full h-full rounded-[1.5rem] overflow-hidden">
-            <Image 
-              src="https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&q=80&w=2000" 
-              alt="Dashboard Entreprise" 
-              fill 
-              className="object-cover group-hover:scale-105 transition-transform duration-1000"
-            />
+            <Photo subject="meeting" alt="Équipe en réunion de travail" className="group-hover:scale-105 transition-transform duration-700" />
             {loading ? null : recentActivity ? (
               <div className="absolute bottom-10 left-10 glass-panel p-6 rounded-2xl max-w-sm hidden md:block backdrop-blur-xl bg-black/40 border border-white/20 shadow-2xl">
                 <div className="flex items-center gap-2 mb-3">
@@ -217,13 +212,13 @@ export default function EntreprisesInfoContent() {
               L'inscription est gratuite. Découvrez les profils de nos étudiants dès aujourd'hui.
             </p>
             <Link href="/register?type=entreprise">
-              <motion.button
+              <motion.span
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="bg-on-background text-background px-10 py-5 rounded-full font-bold shadow-2xl hover:shadow-primary/20 transition-all text-lg"
               >
                 Publier ma première offre
-              </motion.button>
+              </motion.span>
             </Link>
           </div>
         </motion.div>

@@ -1,11 +1,15 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MapPin, Clock, Bookmark, ChevronDown, Loader2, AlertCircle, ArrowRight, Building2, X, Map, List } from 'lucide-react';
-import { apiFetch, extractArray, getAvatarUrl } from '@/lib/api';
+import { Search, MapPin, Clock, Bookmark, Loader2, AlertCircle, ArrowRight, Building2, X, Map, List } from 'lucide-react';
+import { subjectFor } from '@/lib/imagery';
+import Photo from '@/components/ui/Photo';
+import Avatar from '@/components/ui/Avatar';
+import { apiFetch, extractArray } from '@/lib/api';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { catalogueQuery, displayOffer, withQuery, offerParams } from './offers';
+import { usePathname, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 
 const OffersMap = dynamic(() => import('./OffersMap'), {
@@ -39,138 +43,108 @@ interface Filters {
   duree: string;
 }
 
-const DUREES = ['1 mois', '2 mois', '3 mois', '4 mois', '5 mois', '6 mois', '+6 mois'];
+const DUREES = Array.from({length: 12}, (_, i) => (i + 1) + ' mois');
 
 interface OffersContentProps {
-  initialOffers?: Offer[];
-  initialPagination?: {
-    total: number;
-    next_page_url: string | null;
-    current_page: number;
-    last_page?: number;
-  };
+  initialOffers: Offer[];
+  initialQuery?: string;
+  initialPagination?: { total: number; last_page: number };
 }
 
-export default function OffersContentClient({ initialOffers = [], initialPagination }: OffersContentProps) {
-  const [offers, setOffers] = useState<Offer[]>(initialOffers);
-  const [loading, setLoading] = useState(!initialOffers.length);
-  const [error, setError] = useState<string | null>(null);
-  const [savedOffers, setSavedOffers] = useState<Set<number>>(new Set());
-  const [sortBy, setSortBy] = useState('recent');
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
-  const meta = (initialPagination as any)?.meta || initialPagination;
-  const [page, setPage] = useState(meta?.current_page || 1);
-  const [totalOffers, setTotalOffers] = useState(meta?.total || 0);
-  const [lastPage, setLastPage] = useState(meta?.last_page || Math.ceil((meta?.total || 0) / 10) || 1);
-  const [allOffers, setAllOffers] = useState<Offer[]>(initialOffers);
-  const [filters, setFilters] = useState<Filters>({ search: '', localisation: '', duree: '' });
-  const [activeFilters, setActiveFilters] = useState<Filters>({ search: '', localisation: '', duree: '' });
+export default function OffersContentClient({initialOffers, initialQuery, initialPagination}: OffersContentProps) {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const query = catalogueQuery(searchParams);
+  const viewMode = query.get('vue') === 'map' ? 'map' : 'list';
+  const sortBy = query.get('sort') === 'date_debut' ? 'date_debut' : 'recent';
+  const page = Math.max(1, parseInt(query.get('page') || '', 10) || 1);
+  const requestKey = offerParams(query).toString();
+  const search = query.get('q') || '';
+  const localisation = query.get('localisation') || '';
+  const months = query.get('duree');
+  const activeFilters = useMemo<Filters>(() => ({
+    search, localisation, duree: months ? months + ' mois' : '',
+  }), [search, localisation, months]);
+
+  const [filters, setFilters] = useState(activeFilters);
+  const [savedOffers, setSavedOffers] = useState<Set<number>>(new Set());
+  const [offers, setOffers] = useState(initialOffers);
+  const [totalOffers, setTotalOffers] = useState(initialPagination?.total ?? initialOffers.length);
+  const [lastPage, setLastPage] = useState(initialPagination?.last_page || 1);
+  const [loading, setLoading] = useState(initialQuery !== requestKey);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    const q = searchParams.get('q');
-    if (q !== null && q !== filters.search) {
-      setFilters(prev => ({ ...prev, search: q }));
-      setActiveFilters(prev => ({ ...prev, search: q }));
-    }
-  }, [searchParams]);
-
-  const fetchAllOffers = useCallback(async (currentFilters: Filters) => {
     try {
-      const params = new URLSearchParams({ per_page: 'all' });
-      if (currentFilters.search) params.append('search', currentFilters.search);
-      if (currentFilters.localisation) params.append('localisation', currentFilters.localisation);
-      if (currentFilters.duree) params.append('duree', currentFilters.duree);
-
-      const res = await apiFetch(`/offres-stage?${params}`);
-      if (res.ok) {
-        const data = await res.json();
-        setAllOffers(extractArray(data));
-      }
-    } catch (err) {
-      console.error('Erreur lors du chargement de toutes les offres pour la carte', err);
-    }
+      const saved = JSON.parse(localStorage.getItem('nexus:saved-offers') || '[]');
+      if (Array.isArray(saved)) setSavedOffers(new Set(saved.filter(Number.isSafeInteger)));
+    } catch { /* Storage is optional. */ }
   }, []);
 
-  const fetchOffers = useCallback(async (pageNum: number, currentFilters: Filters) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const params = new URLSearchParams({ page: String(pageNum) });
-      if (currentFilters.search) params.append('search', currentFilters.search);
-      if (currentFilters.localisation) params.append('localisation', currentFilters.localisation);
-      if (currentFilters.duree) params.append('duree', currentFilters.duree);
-
-      const res = await apiFetch(`/offres-stage?${params}`);
-      if (!res.ok) throw new Error('Erreur de chargement des offres');
-
-      const data = await res.json();
-      const newOffers = extractArray(data);
-      const pagination = data?.meta || data?.data || data;
-
-      const total = pagination?.total || newOffers.length;
-      setTotalOffers(total);
-      
-      let computedLastPage = pagination?.last_page;
-      if (!computedLastPage && total > 0) computedLastPage = Math.ceil(total / 10);
-      setLastPage(computedLastPage || 1);
-      
-      setOffers(newOffers);
-    } catch (err: any) {
-      setError(err.message || 'Erreur inconnue');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => setFilters(activeFilters), [activeFilters]);
 
   useEffect(() => {
-    if (initialOffers.length > 0 && !activeFilters.search && !activeFilters.localisation && !activeFilters.duree && page === 1) {
+    setError(null);
+    if (initialQuery === requestKey && initialPagination) {
+      setOffers(initialOffers);
+      setTotalOffers(initialPagination.total);
+      setLastPage(initialPagination.last_page);
       setLoading(false);
-      fetchAllOffers(activeFilters);
       return;
     }
-    fetchOffers(1, activeFilters);
-    fetchAllOffers(activeFilters);
-    setPage(1);
-  }, [activeFilters, fetchOffers, fetchAllOffers]);
+
+    const request = new AbortController();
+    setLoading(true);
+    async function load() {
+      try {
+        const res = await apiFetch('/offres-stage?' + requestKey, { signal: request.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (request.signal.aborted) return;
+        const items = extractArray(data);
+        setOffers(items.map(item => displayOffer(item)));
+        setTotalOffers(data.meta?.total ?? items.length);
+        setLastPage(data.meta?.last_page || 1);
+      } catch {
+        if (!request.signal.aborted) setError('Impossible de charger les offres. Vérifiez votre connexion.');
+      } finally {
+        if (!request.signal.aborted) setLoading(false);
+      }
+    }
+    load();
+    return () => request.abort();
+  }, [requestKey, initialQuery, initialOffers, initialPagination, retry]);
+
+  const update = (fields: Record<string, string>) => {
+    const next = catalogueQuery(searchParams);
+    next.delete('page');
+    for (const [key, value] of Object.entries(fields)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    window.history.replaceState(null, '', withQuery(pathname, next));
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setActiveFilters({ ...filters });
+    update({q: filters.search.trim(), localisation: filters.localisation.trim(), duree: filters.duree.split(' ')[0]});
   };
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > lastPage) return;
-    setPage(newPage);
-    fetchOffers(newPage, activeFilters);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    update({page: newPage === 1 ? '' : String(newPage)});
+    window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   };
 
   const toggleSave = (id: number) => {
-    setSavedOffers(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+    const next = new Set(savedOffers);
+    next.has(id) ? next.delete(id) : next.add(id);
+    setSavedOffers(next);
+    try { localStorage.setItem('nexus:saved-offers', JSON.stringify(Array.from(next))); } catch { /* Session only. */ }
   };
 
-  const clearFilter = (key: keyof Filters) => {
-    const updated = { ...activeFilters, [key]: '' };
-    setActiveFilters(updated);
-    setFilters(updated);
-  };
-
-  const sortedOffers = [...offers].sort((a, b) => {
-    if (sortBy === 'recent') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    if (sortBy === 'date_debut') {
-      if (!a.date_debut) return 1;
-      if (!b.date_debut) return -1;
-      return new Date(a.date_debut).getTime() - new Date(b.date_debut).getTime();
-    }
-    if (sortBy === 'remuneration') return (b.remuneration ? 1 : 0) - (a.remuneration ? 1 : 0);
-    return 0;
-  });
+  const clearFilter = (key: keyof Filters) => update({[key === 'search' ? 'q' : key]: ''});
 
   const renderPagination = () => {
     if (lastPage <= 1) return null;
@@ -188,7 +162,7 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
       pages.push(
         <button
           key={i}
-          onClick={() => handlePageChange(i)}
+          aria-current={page === i ? "page" : undefined} onClick={() => handlePageChange(i)}
           className={`w-10 h-10 rounded-xl font-bold transition-all shadow-sm ${page === i ? 'bg-primary text-white shadow-primary/20 shadow-md scale-105' : 'bg-surface-container text-on-surface hover:bg-surface-variant'}`}
         >
           {i}
@@ -197,9 +171,9 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
     }
 
     return (
-      <div className="flex justify-center items-center mt-10 gap-2">
+      <nav aria-label="Pages des offres" className="flex flex-wrap justify-center items-center mt-10 gap-2">
         <button 
-          onClick={() => handlePageChange(page - 1)} 
+          aria-label="Page précédente" onClick={() => handlePageChange(page - 1)} 
           disabled={page === 1}
           className="px-4 py-2.5 bg-surface-container text-on-surface font-semibold rounded-xl disabled:opacity-40 hover:bg-surface-variant transition-colors shadow-sm flex items-center"
         >
@@ -211,13 +185,13 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
           {endPage < lastPage && <span className="text-on-surface-variant font-bold">...</span>}
         </div>
         <button 
-          onClick={() => handlePageChange(page + 1)} 
+          aria-label="Page suivante" onClick={() => handlePageChange(page + 1)} 
           disabled={page === lastPage}
           className="px-4 py-2.5 bg-surface-container text-on-surface font-semibold rounded-xl disabled:opacity-40 hover:bg-surface-variant transition-colors shadow-sm flex items-center"
         >
           Suivant
         </button>
-      </div>
+      </nav>
     );
   };
 
@@ -234,7 +208,7 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
       />
 
       <main className="w-full pt-4 md:pt-6 p-4 md:p-8 pb-24 relative z-10">
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-7xl mx-auto min-w-0">
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl md:text-5xl font-extrabold text-on-background mb-2 font-heading tracking-tight">
@@ -253,7 +227,7 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
               <input
                 type="text"
                 placeholder="Titre, mots-clés, entreprise..."
-                value={filters.search}
+                aria-label="Titre, mot-clé ou entreprise" value={filters.search}
                 onChange={e => setFilters(prev => ({ ...prev, search: e.target.value }))}
                 className="w-full pl-10 pr-4 py-3 bg-white/60 border border-outline-variant/30 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
@@ -263,7 +237,7 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
               <input
                 type="text"
                 placeholder="Ville, région..."
-                value={filters.localisation}
+                aria-label="Ville ou région" value={filters.localisation}
                 onChange={e => setFilters(prev => ({ ...prev, localisation: e.target.value }))}
                 className="w-full pl-10 pr-4 py-3 bg-white/60 border border-outline-variant/30 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
@@ -271,7 +245,7 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
             <div className="relative md:max-w-[180px]">
               <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant" />
               <select
-                value={filters.duree}
+                aria-label="Durée" value={filters.duree}
                 onChange={e => setFilters(prev => ({ ...prev, duree: e.target.value }))}
                 className="w-full pl-10 pr-4 py-3 bg-white/60 border border-outline-variant/30 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
               >
@@ -298,21 +272,21 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
                 className="flex flex-wrap gap-2 mb-5"
               >
                 {activeFilters.search && (
-                  <span className="flex items-center gap-1 bg-primary/10 text-primary text-sm font-medium px-3 py-1.5 rounded-full">
+                  <span className="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-1 bg-primary/10 text-primary text-sm font-medium px-3 py-1.5 rounded-full">
                     🔍 {activeFilters.search}
-                    <button onClick={() => clearFilter('search')}><X className="w-3 h-3 ml-1" /></button>
+                    <button aria-label="Retirer le filtre recherche" onClick={() => clearFilter('search')}><X className="w-3 h-3 ml-1" /></button>
                   </span>
                 )}
                 {activeFilters.localisation && (
-                  <span className="flex items-center gap-1 bg-secondary/10 text-secondary text-sm font-medium px-3 py-1.5 rounded-full">
+                  <span className="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-1 bg-secondary/10 text-secondary text-sm font-medium px-3 py-1.5 rounded-full">
                     <MapPin className="w-3 h-3" /> {activeFilters.localisation}
-                    <button onClick={() => clearFilter('localisation')}><X className="w-3 h-3 ml-1" /></button>
+                    <button aria-label="Retirer le filtre ville" onClick={() => clearFilter('localisation')}><X className="w-3 h-3 ml-1" /></button>
                   </span>
                 )}
                 {activeFilters.duree && (
-                  <span className="flex items-center gap-1 bg-tertiary/10 text-tertiary text-sm font-medium px-3 py-1.5 rounded-full">
+                  <span className="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-1 bg-tertiary/10 text-tertiary text-sm font-medium px-3 py-1.5 rounded-full">
                     <Clock className="w-3 h-3" /> {activeFilters.duree}
-                    <button onClick={() => clearFilter('duree')}><X className="w-3 h-3 ml-1" /></button>
+                    <button aria-label="Retirer le filtre durée" onClick={() => clearFilter('duree')}><X className="w-3 h-3 ml-1" /></button>
                   </span>
                 )}
               </motion.div>
@@ -321,20 +295,20 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
 
           {/* Results Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-4">
-            <h3 className="text-xl font-bold text-on-surface">
+            <h2 aria-live="polite" className="text-xl font-bold text-on-surface">
               {loading ? 'Chargement...' : <>Résultats <span className="text-primary">({totalOffers})</span></>}
-            </h3>
+            </h2>
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex bg-surface-variant/30 p-1 rounded-lg">
                 <button
-                  onClick={() => setViewMode('list')}
+                  aria-label="Vue liste" aria-pressed={viewMode === 'list'} onClick={() => update({vue: ''})}
                   className={`p-2 rounded-md transition-colors ${viewMode === 'list' ? 'bg-white shadow-sm text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
                   title="Vue liste"
                 >
                   <List className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => setViewMode('map')}
+                  aria-label="Vue carte" aria-pressed={viewMode === 'map'} onClick={() => update({vue: 'map'})}
                   className={`p-2 rounded-md transition-colors ${viewMode === 'map' ? 'bg-white shadow-sm text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
                   title="Vue carte"
                 >
@@ -344,13 +318,12 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
               <div className="flex items-center gap-2 text-on-surface-variant text-sm">
                 <span>Trier par:</span>
                 <select
-                  value={sortBy}
-                  onChange={e => setSortBy(e.target.value)}
+                  aria-label="Trier les offres" value={sortBy}
+                  onChange={e => update({sort: e.target.value === 'recent' ? '' : e.target.value})}
                   className="bg-transparent border-none focus:ring-0 cursor-pointer font-semibold text-primary outline-none"
                 >
                   <option value="recent">Plus récent</option>
                   <option value="date_debut">Date de début</option>
-                  <option value="remuneration">Rémunéré</option>
                 </select>
               </div>
             </div>
@@ -375,17 +348,17 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
               ))}
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-4">
+            <div role="alert" className="flex flex-col items-center justify-center py-20 gap-4">
               <AlertCircle className="w-12 h-12 text-error" />
               <p className="text-on-surface-variant">{error}</p>
               <button
-                onClick={() => fetchOffers(1, activeFilters)}
+                onClick={() => setRetry(n => n + 1)}
                 className="bg-primary text-white px-6 py-3 rounded-xl font-semibold"
               >
                 Réessayer
               </button>
             </div>
-          ) : sortedOffers.length === 0 ? (
+          ) : offers.length === 0 ? (
             <div className="glass-panel rounded-2xl p-16 text-center">
               <Search className="w-10 h-10 text-on-surface-variant mx-auto mb-4" />
               <h3 className="text-xl font-bold text-on-surface mb-2">Aucune offre trouvée</h3>
@@ -395,12 +368,12 @@ export default function OffersContentClient({ initialOffers = [], initialPaginat
             <>
               {viewMode === 'map' ? (
                 <div className="mt-4 fade-in">
-                  <OffersMap offers={allOffers.length > 0 ? allOffers : sortedOffers} />
+                  <OffersMap offers={offers} />
                 </div>
               ) : (
                 <>
                   <div className="flex flex-col gap-4">
-                    {sortedOffers.map((offer, index) => (
+                    {offers.map((offer, index) => (
                       <OfferCard
                         key={offer.id}
                         offer={offer}
@@ -427,10 +400,10 @@ function OfferCard({ offer, index, isSaved, onToggleSave }: {
   isSaved: boolean;
   onToggleSave: () => void;
 }) {
+  const catalogue = usePathname().startsWith('/etudiant/') ? '/etudiant/offres' : '/offres';
+  const href = withQuery(catalogue + '/' + offer.id, catalogueQuery(useSearchParams()));
   const isNew = new Date().getTime() - new Date(offer.created_at).getTime() < 7 * 24 * 60 * 60 * 1000;
-  const logoUrl = offer.entreprise?.photo
-    ? `http://localhost:8000${offer.entreprise.photo}`
-    : getAvatarUrl(offer.entreprise?.nom || 'Stage');
+  const subject = subjectFor(offer.titre);
 
   return (
     <motion.article
@@ -439,14 +412,17 @@ function OfferCard({ offer, index, isSaved, onToggleSave }: {
       transition={{ duration: 0.3, delay: Math.min(index * 0.04, 0.2) }}
       className="group glass-panel rounded-2xl p-5 flex flex-col md:flex-row gap-5 relative overflow-hidden shadow-md hover:shadow-xl hover:border-primary/20 transition-all duration-200"
     >
-      <div className="w-14 h-14 rounded-xl overflow-hidden bg-surface-container-high flex-shrink-0 shadow-sm">
-        <img src={logoUrl} alt={offer.entreprise?.nom || 'Entreprise'} className="w-full h-full object-cover" />
+      <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-surface-container-high flex-shrink-0 shadow-sm">
+        {offer.entreprise?.photo || subject === 'studio'
+          ? <Avatar name={offer.entreprise?.nom || 'Entreprise'} photo={offer.entreprise?.photo} className="w-full h-full object-cover" />
+          : <Photo subject={subject} alt="" />}
       </div>
-
       <div className="flex-1 flex flex-col justify-between min-w-0">
         <div>
           <div className="flex justify-between items-start mb-1">
-            <h4 className="text-lg font-bold text-on-surface line-clamp-1">{offer.titre}</h4>
+            <h2 className="text-lg font-bold text-on-surface line-clamp-1">
+              <Link href={href} className="hover:underline">{offer.titre}</Link>
+            </h2>
             {isNew && (
               <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-0.5 rounded-full ml-2 shrink-0">
                 Nouveau
@@ -467,7 +443,7 @@ function OfferCard({ offer, index, isSaved, onToggleSave }: {
           )}
           {offer.duree && (
             <span className="flex items-center gap-1 bg-surface-container-low text-on-surface-variant text-xs font-medium px-2.5 py-1 rounded-lg">
-              <Clock className="w-3 h-3" /> {offer.duree}
+              <Clock className="w-3 h-3" /> {offer.duree} mois
             </span>
           )}
           {offer.remuneration && (
@@ -477,20 +453,21 @@ function OfferCard({ offer, index, isSaved, onToggleSave }: {
           )}
           {offer.date_debut && (
             <span className="flex items-center gap-1 bg-blue-50 text-blue-700 text-xs font-medium px-2.5 py-1 rounded-lg">
-              📅 {new Date(offer.date_debut).toLocaleDateString('fr-FR')}
+              📅 {new Date(offer.date_debut).toLocaleDateString('fr-FR', {timeZone: 'UTC'})}
             </span>
           )}
         </div>
       </div>
 
       <div className="flex flex-row md:flex-col items-center justify-end md:justify-center gap-3 md:border-l border-outline-variant/30 md:pl-4 shrink-0">
-        <Link href={`/offres/${offer.id}`}>
-          <button className="bg-primary text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-md">
+        <Link aria-label={"Voir " + offer.titre} href={href}>
+          <span className="bg-primary text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-md">
             Voir <ArrowRight className="w-3 h-3" />
-          </button>
+          </span>
         </Link>
         <button
-          onClick={(e) => { e.stopPropagation(); onToggleSave(); }}
+          aria-label={(isSaved ? "Retirer des favoris " : "Enregistrer sur cet appareil ") + offer.titre} aria-pressed={isSaved}
+          onClick={onToggleSave}
           className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
             isSaved ? 'bg-secondary text-white' : 'bg-surface-container-low hover:bg-secondary-container text-on-surface-variant'
           }`}

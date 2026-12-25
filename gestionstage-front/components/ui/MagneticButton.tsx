@@ -1,31 +1,40 @@
 'use client';
-import { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 
-export default function MagneticButton({ children, className, onClick }: { children: React.ReactNode, className?: string, onClick?: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+import type { PointerEvent, ReactNode } from 'react';
+import { motion, useReducedMotion, useSpring } from 'framer-motion';
 
-  const handleMouse = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const { clientX, clientY } = e;
-    const { height, width, left, top } = ref.current!.getBoundingClientRect();
-    const middleX = clientX - (left + width / 2);
-    const middleY = clientY - (top + height / 2);
-    setPosition({ x: middleX * 0.3, y: middleY * 0.3 });
-  };
+type Props = { children: ReactNode; className?: string; onClick?: () => void };
 
-  const reset = () => {
-    setPosition({ x: 0, y: 0 });
-  };
+export default function MagneticButton({ children, className, onClick }: Props) {
+  const reduced = useReducedMotion();
+  const spring = { stiffness: 290, damping: 24, mass: 0.6 };
+  const x = useSpring(0, spring);
+  const y = useSpring(0, spring);
+
+  function move(event: PointerEvent<HTMLButtonElement>) {
+    if (reduced || event.pointerType !== 'mouse') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = (event.clientX - rect.left) / rect.width - 0.5;
+    const dy = (event.clientY - rect.top) / rect.height - 0.5;
+    x.set(dx * 16);
+    y.set(dy * 10);
+  }
+
+  function reset() {
+    x.set(0);
+    y.set(0);
+  }
 
   return (
     <motion.button
-      ref={ref}
-      onMouseMove={handleMouse}
-      onMouseLeave={reset}
+      type="button"
+      onPointerMove={move}
+      onPointerLeave={reset}
+      onPointerCancel={reset}
+      onBlur={reset}
       onClick={onClick}
-      animate={{ x: position.x, y: position.y }}
-      transition={{ type: "spring", stiffness: 150, damping: 15, mass: 0.1 }}
+      style={{ x, y }}
+      whileTap={reduced ? undefined : { scale: 0.97 }}
       className={className}
     >
       {children}

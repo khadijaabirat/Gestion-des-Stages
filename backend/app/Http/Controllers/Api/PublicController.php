@@ -3,35 +3,65 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Candidature;
 use App\Models\User;
 use App\Models\OffreStage;
 
 class PublicController extends Controller
 {
+    private const DOMAINS = [
+        'Informatique', 'Marketing', 'Design', 'Finance', 'Ressources humaines', 'Ingénierie',
+    ];
+
     public function homeData()
     {
         $totalEtudiants = User::where('role', 'etudiant')->count();
         $totalEntreprises = User::where('role', 'entreprise')->where('est_valide', true)->count();
-        $totalOffres = OffreStage::where('statut', 'published')->count();
-        
-        $totalCandidatures = \App\Models\Candidature::count();
-        $acceptedCandidatures = \App\Models\Candidature::where('statut', 'accepte')->count();
-        $tauxReussite = $totalCandidatures > 0 ? round(($acceptedCandidatures / $totalCandidatures) * 100) : 0;
-        
-        // Strict real data from the database
+        $published = OffreStage::published()->activeEntreprise();
+
+        // These are overlapping keyword searches, using the public index's three fields.
+        // Aggregate them with the total in one pass, including when no offers match.
+        $counts = (clone $published)
+            ->join('users', 'users.id', '=', 'offre_stages.user_id')
+            ->selectRaw('COUNT(*) AS total');
+        foreach (self::DOMAINS as $index => $domain) {
+            $counts->selectRaw(
+                "COUNT(CASE WHEN offre_stages.titre LIKE ? OR offre_stages.description LIKE ? OR users.nom LIKE ? THEN 1 END) AS domain_$index",
+                array_fill(0, 3, "%$domain%")
+            );
+        }
+        $totals = $counts->toBase()->first();
+        $domains = [];
+        foreach (self::DOMAINS as $index => $domain) {
+            $domains[$domain] = (int) $totals->{"domain_$index"};
+        }
+
+        $applications = Candidature::selectRaw(
+            'COUNT(*) AS total, COUNT(CASE WHEN statut = ? THEN 1 END) AS accepted', ['accepte']
+        )->toBase()->first();
+        $tauxReussite = $applications->total > 0 ? round(100 * $applications->accepted / $applications->total) : 0;
+
         $stats = [
             'etudiants' => $totalEtudiants,
             'entreprises' => $totalEntreprises,
-            'offres' => $totalOffres,
+            'offres' => (int) $totals->total,
             'taux_reussite' => $tauxReussite,
-            'taux_placement' => 94 // kept for backward compatibility if needed elsewhere
+            'taux_placement' => $tauxReussite
         ];
 
-        $recentOffres = OffreStage::with('entreprise')
-            ->whereIn('statut', ['active', 'actif', 'published', 'ouvert'])
-            ->whereDate('date_expiration', '>=', now())
-            ->orderBy('created_at', 'desc')
+        $open = $published->where('date_expiration', '>=', today()->toDateString());
+        $cities = (clone $open)
+            ->selectRaw('localisation, COUNT(*) AS total')
+            ->where('localisation', '<>', '')
+            ->groupBy('localisation')
+            ->orderByDesc('total')
+            ->orderBy('localisation')
+            ->limit(4)
+            ->toBase()->get();
+
+        $recentOffres = $open->with('entreprise:id,nom,photo')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->limit(6)
             ->get()
             ->map(function ($offre) {
@@ -39,11 +69,10 @@ class PublicController extends Controller
                 $tags = [];
                 if (str_contains($text, 'react')) $tags[] = 'React';
                 if (str_contains($text, 'laravel') || str_contains($text, 'php')) $tags[] = 'Laravel';
-                if (str_contains($text, 'ia') || str_contains($text, 'ai') || str_contains($text, 'data')) $tags[] = 'IA';
-                if (str_contains($text, 'design') || str_contains($text, 'ui') || str_contains($text, 'figma')) $tags[] = 'UI/UX';
+                if (preg_match('/\b(ia|ai|intelligence artificielle)\b/u', $text)) $tags[] = 'IA';
+                if (preg_match('/\b(ui|ux|figma)\b/u', $text)) $tags[] = 'UI/UX';
                 if (str_contains($text, 'python')) $tags[] = 'Python';
                 if (str_contains($text, 'marketing')) $tags[] = 'Marketing';
-                if (empty($tags)) $tags = ['Stage', 'Nouveau'];
 
                 return [
                     'id' => $offre->id,
@@ -59,9 +88,12 @@ class PublicController extends Controller
 
         $partners = User::where('role', 'entreprise')
             ->where('est_valide', true)
-            ->whereNotNull('photo')
+            ->where('is_blocked', false)
+            ->orderByRaw('photo IS NULL')
+            ->orderBy('nom')
+            ->orderBy('id')
             ->limit(10)
-            ->get()
+            ->get(['id', 'nom', 'photo'])
             ->map(function ($entreprise) {
                 return [
                     'id' => $entreprise->id,
@@ -70,28 +102,14 @@ class PublicController extends Controller
                 ];
             });
 
-        $latestCandidature = \App\Models\Candidature::with(['etudiant', 'offreStage.entreprise'])
-            ->orderBy('updated_at', 'desc')
-            ->first();
-
-        $recent_activity = null;
-        if ($latestCandidature && $latestCandidature->offreStage && $latestCandidature->etudiant) {
-            $recent_activity = [
-                'type' => 'candidature',
-                'statut' => $latestCandidature->statut,
-                'etudiant_nom' => $latestCandidature->etudiant->nom,
-                'etudiant_filiere' => $latestCandidature->etudiant->filiere ?? 'Étudiant',
-                'offre_titre' => $latestCandidature->offreStage->titre,
-                'entreprise_nom' => $latestCandidature->offreStage->entreprise->nom ?? 'Entreprise',
-                'date' => $latestCandidature->updated_at->toISOString()
-            ];
-        }
-
         return response()->json([
             'stats' => $stats,
+            'cities' => $cities,
+            'domains' => $domains,
             'recent_offres' => $recentOffres,
             'partners' => $partners,
-            'recent_activity' => $recent_activity
+            // Public data is aggregated. Application details stay behind authentication.
+            'recent_activity' => null,
         ], 200);
     }
 }

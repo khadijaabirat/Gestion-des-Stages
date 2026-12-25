@@ -5,12 +5,12 @@ import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
-// Fix Leaflet icons
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+
+
+const marker = L.divIcon({
+  className: 'map-location',
+  html: '<div style="width:24px;height:24px;background:#5644d0;border:4px solid white;border-radius:50%;box-shadow:0 2px 12px #24125d66"></div>',
+  iconSize:[24,24], iconAnchor:[12,12],
 });
 
 const defaultCenter: [number, number] = [31.7917, -7.0926]; // Morocco
@@ -23,7 +23,7 @@ function LocationMarker({ position, setPosition }: { position: L.LatLng | null, 
   });
 
   return position === null ? null : (
-    <Marker 
+    <Marker icon={marker} 
       position={position} 
       draggable={true}
       eventHandlers={{
@@ -61,7 +61,7 @@ export default function LocationPickerMap({
         zoom={position ? 13 : 5} 
         className="h-full w-full"
       >
-        <TileLayer url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" />
+        <TileLayer attribution='&copy; OpenStreetMap contributors &copy; CARTO' url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" />
         <LocationMarker position={position} setPosition={setPosition} />
       </MapContainer>
       {!position && (

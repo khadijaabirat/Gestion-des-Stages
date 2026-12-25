@@ -50,6 +50,9 @@ class SocialAuthController extends Controller
             // Check if a user with this email already exists
             $user = User::where('email', $socialUser->getEmail())->first();
 
+            if ($user?->is_blocked) {
+                return redirect(env('FRONTEND_URL', 'http://localhost:3000').'/login?error=blocked');
+            }
             if ($user) {
                 // If user exists, update their auth_provider and provider_id
                 $user->update([
@@ -79,18 +82,13 @@ class SocialAuthController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
             
-            // Generate a token just in case
-            $token = $user->createToken('auth_token')->plainTextToken;
-
-            // Redirect back to frontend dashboard with cookies
-            return redirect(env('FRONTEND_URL', 'http://localhost:3000') . '/etudiant/dashboard')
-                ->cookie('userRole', 'etudiant', 60 * 24 * 30, '/', null, false, false)
-                ->cookie('userName', $user->nom ?? 'Étudiant', 60 * 24 * 30, '/', null, false, false)
-                ->cookie('token', $token, 60 * 24 * 30, '/', null, false, false);
+            return redirect(env('FRONTEND_URL', 'http://localhost:3000').'/'.$user->role.'/dashboard')
+                ->cookie('userRole', $user->role, 120, '/', null, false, false)
+                ->cookie('userName', $user->nom, 120, '/', null, false, false);
 
         } catch (\Exception $e) {
             $providerName = ucfirst($provider);
-            return redirect(env('FRONTEND_URL', 'http://localhost:3000') . '/login?error=' . urlencode("Erreur de connexion {$providerName}: " . $e->getMessage()));
+            return redirect(env('FRONTEND_URL', 'http://localhost:3000') . '/login?error=' . 'oauth');
         }
     }
 }

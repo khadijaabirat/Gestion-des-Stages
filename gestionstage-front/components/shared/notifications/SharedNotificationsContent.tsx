@@ -92,6 +92,7 @@ export default function SharedNotificationsContent({ basePath }: SharedNotificat
   };
 
   const getNotificationLink = (n: NotificationData) => {
+    if (basePath === 'admin') return '/admin/dashboard';
     if (basePath === 'etudiant') {
       return '/etudiant/applications';
     } else {

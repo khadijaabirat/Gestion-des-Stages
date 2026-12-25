@@ -1,3 +1,4 @@
+import { getAvatarUrl } from '@/lib/api';
 import { cookies } from 'next/headers';
 import './dashboard/styles.css';
 import UnifiedLayout from '@/components/shared/layout/UnifiedLayout';
@@ -15,7 +16,7 @@ export default function EtudiantLayout({
       role="student" 
       userName={userName} 
       userRoleLabel="Étudiant"
-      userAvatar={`https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=random`}
+      userAvatar={getAvatarUrl(userName)}
     >
       {children}
     </UnifiedLayout>

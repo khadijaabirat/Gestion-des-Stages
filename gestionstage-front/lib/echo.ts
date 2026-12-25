@@ -15,7 +15,7 @@ export const getEcho = () => {
   if (!echoInstance) {
     echoInstance = new Echo({
     broadcaster: 'reverb',
-    key: process.env.NEXT_PUBLIC_REVERB_APP_KEY || 'lnxjyu44kdcywasphwf3',
+    key: process.env.NEXT_PUBLIC_REVERB_APP_KEY || 'nexus-local',
     wsHost: process.env.NEXT_PUBLIC_REVERB_HOST || 'localhost',
     wsPort: Number(process.env.NEXT_PUBLIC_REVERB_PORT ?? 8080),
     wssPort: Number(process.env.NEXT_PUBLIC_REVERB_PORT ?? 8080),

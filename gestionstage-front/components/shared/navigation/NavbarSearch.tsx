@@ -20,6 +20,7 @@ export default function NavbarSearch({ basePath, scrolled }: { basePath: string,
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -35,28 +36,32 @@ export default function NavbarSearch({ basePath, scrolled }: { basePath: string,
   }, []);
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(async () => {
-      if (query.length >= 2) {
-        setIsSearching(true);
-        try {
-          const res = await apiFetch(`/users/search?q=${encodeURIComponent(query)}`);
-          if (res.ok) {
-            const data = await res.json();
-            setResults(data.data || []);
-            setIsOpen(true);
-          }
-        } catch (error) {
-          console.error("Erreur de recherche", error);
-        } finally {
+    const term = query.trim();
+    setResults([]);
+    setIsOpen(false);
+    setFailed(false);
+    setIsSearching(false);
+    if (term.length < 2) return;
+
+    const request = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const res = await apiFetch('/users/search?q=' + encodeURIComponent(term), { signal: request.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (!request.signal.aborted) setResults(data.data || []);
+      } catch {
+        if (!request.signal.aborted) setFailed(true);
+      } finally {
+        if (!request.signal.aborted) {
           setIsSearching(false);
+          setIsOpen(!!dropdownRef.current?.contains(document.activeElement));
         }
-      } else {
-        setResults([]);
-        setIsOpen(false);
       }
     }, 300);
 
-    return () => clearTimeout(delayDebounceFn);
+    return () => { clearTimeout(timer); request.abort(); };
   }, [query, basePath]);
 
   const handleSelect = (userId: number) => {
@@ -66,10 +71,21 @@ export default function NavbarSearch({ basePath, scrolled }: { basePath: string,
   };
 
   return (
-    <div className="relative group w-full max-w-lg hidden md:block" ref={dropdownRef}>
+    <div className="relative group w-full max-w-lg hidden md:block" ref={dropdownRef}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          dropdownRef.current?.querySelector('input')?.focus();
+          setIsOpen(false);
+        }
+        if (event.key === 'Enter' && isOpen && event.target instanceof HTMLInputElement && results[0]) {
+          handleSelect(results[0].id);
+        }
+      }}>
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-outline-variant group-focus-within:text-primary transition-colors" />
       <input 
         type="text" 
+        aria-label="Rechercher un étudiant ou une entreprise"
         placeholder="Rechercher (étudiants, entreprises)..."
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -94,7 +110,7 @@ export default function NavbarSearch({ basePath, scrolled }: { basePath: string,
           >
             {results.length === 0 && !isSearching ? (
               <div className="p-4 text-center text-sm text-on-surface-variant">
-                Aucun résultat trouvé.
+                {failed ? 'Recherche indisponible, réessayez.' : 'Aucun résultat trouvé.'}
               </div>
             ) : (
               <ul className="max-h-80 overflow-y-auto py-2">

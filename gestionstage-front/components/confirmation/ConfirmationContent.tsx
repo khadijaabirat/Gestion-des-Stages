@@ -75,10 +75,7 @@ export default function ConfirmationContent() {
               Candidature envoyée !
             </h1>
             <p className="text-[16px] leading-[1.6] text-[#57423d] max-w-lg mx-auto">
-              Votre candidature pour{' '}
-              <span className="font-bold text-[#131b2e]">Data Scientist Intern</span> a été
-              transmise avec succès à{' '}
-              <span className="font-bold text-[#131b2e]">TechCorp Inc.</span>
+              Retrouvez le détail de vos candidatures et suivez les réponses des recruteurs dans votre espace étudiant.
             </p>
           </div>
 
@@ -105,21 +102,12 @@ export default function ConfirmationContent() {
       {/* Footer */}
       <footer className="w-full mt-auto bg-white border-t border-[#8b716b]/30 flex flex-col md:flex-row justify-between items-center px-10 md:px-10 py-8 max-w-[1440px] mx-auto z-10 relative">
         <div className="text-[24px] font-[700] leading-[1.3] text-[#131b2e] mb-4 md:mb-0">
-          Â© 2026 NexusIntern. Built for the future of work.
+          © 2026 NexusIntern
         </div>
         <div className="flex gap-6">
-          <Link href="#" className="text-[#57423d] hover:text-[#a53b22] text-[14px] leading-[1.5] transition-opacity duration-200 hover:opacity-80">
-            Privacy Policy
-          </Link>
-          <Link href="#" className="text-[#57423d] hover:text-[#a53b22] text-[14px] leading-[1.5] transition-opacity duration-200 hover:opacity-80">
-            Terms of Service
-          </Link>
-          <Link href="#" className="text-[#57423d] hover:text-[#a53b22] text-[14px] leading-[1.5] transition-opacity duration-200 hover:opacity-80">
-            Cookie Policy
-          </Link>
-          <Link href="#" className="text-[#57423d] hover:text-[#a53b22] text-[14px] leading-[1.5] transition-opacity duration-200 hover:opacity-80">
-            Global Careers
-          </Link>
+          <Link href="/informations#confidentialite">Confidentialité</Link>
+          <Link href="/informations#utilisation">Conditions</Link>
+          <Link href="/offres">Offres de stage</Link>
         </div>
       </footer>
     </div>

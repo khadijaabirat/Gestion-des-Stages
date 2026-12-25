@@ -16,11 +16,15 @@ class OffreStageController extends Controller
 { 
     public function index(Request $request)
     {
-        $query = OffreStage::with('entreprise:id,nom,description,site_web,photo')
+        $request->validate([
+            'per_page' => $request->input('per_page') === 'all' ? 'in:all' : 'sometimes|integer|min:1',
+        ]);
+
+        $query = OffreStage::with('entreprise:id,nom,description,site_web,photo,est_valide,is_blocked')
             ->published()
             ->activeEntreprise();
 
-      if ($request->filled('search')) {
+        if ($request->filled('search')) {
             $query->where(function($q) use ($request) {
                 $q->where('titre', 'like', '%' . $request->search . '%')
                   ->orWhere('description', 'like', '%' . $request->search . '%')
@@ -38,12 +42,14 @@ class OffreStageController extends Controller
             $query->where('duree', $request->duree);
         }
 
-        $perPage = $request->input('per_page', 10);
-        if ($perPage === 'all') {
-            $offres = $query->orderBy('created_at', 'desc')->get();
-        } else {
-            $offres = $query->orderBy('created_at', 'desc')->paginate((int) $perPage);
+        if ($request->input('sort') === 'date_debut') {
+            $query->orderBy('date_debut');
         }
+        $perPage = $request->input('per_page', 10);
+        // Seeded records can share a timestamp. Keep ordering stable across pages.
+        $query->orderByDesc('created_at')->orderByDesc('id');
+        $offres = $perPage === 'all' ? $query->get() : $query->paginate((int) $perPage)
+            ->appends($request->only(['search', 'localisation', 'duree', 'sort', 'per_page']));
 
         return OffreStageResource::collection($offres)->additional([
             'message' => 'Liste des offres de stage'
@@ -61,6 +67,7 @@ class OffreStageController extends Controller
         $offres = OffreStage::where('user_id', $user->id)
             ->withCount('candidatures')
             ->orderBy('created_at', 'desc')
+            ->orderByDesc('id')
             ->paginate(10);
 
         return OffreStageResource::collection($offres);
@@ -169,6 +176,7 @@ public function update(UpdateOffreStageRequest $request, string $id)
         $recentCandidatures = \App\Models\Candidature::with(['etudiant:id,nom,email,filiere', 'offreStage:id,titre'])
             ->whereIn('offre_stage_id', $offreIds)
             ->orderBy('created_at', 'desc')
+            ->orderByDesc('id')
             ->take(5)
             ->get();
 
@@ -176,6 +184,7 @@ public function update(UpdateOffreStageRequest $request, string $id)
         $offresWithCount = OffreStage::where('user_id', $user->id)
             ->withCount('candidatures')
             ->orderBy('created_at', 'desc')
+            ->orderByDesc('id')
             ->take(5)
             ->get();
 
@@ -188,6 +197,11 @@ public function update(UpdateOffreStageRequest $request, string $id)
                 'candidatures_en_attente' => $candidaturesEnAttente,
                 'candidatures_acceptees' => $candidaturesAcceptees,
                 'candidatures_refusees' => $candidaturesRefusees,
+                'filieres' => \App\Models\Candidature::whereIn('offre_stage_id', $offreIds)
+                    ->join('users', 'users.id', '=', 'candidatures.user_id')
+                    ->whereNull('users.deleted_at')->whereNotNull('users.filiere')
+                    ->selectRaw('users.filiere, count(*) as total')->groupBy('users.filiere')
+                    ->orderByDesc('total')->limit(5)->get(['filiere', 'total']),
                 'recent_candidatures' => CandidatureResource::collection($recentCandidatures),
                 'recent_offres' => OffreStageResource::collection($offresWithCount),
                 'est_valide' => $user->est_valide,

@@ -21,7 +21,7 @@ export interface Offer {
 export const useEntrepriseOffers = () => {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isValid, setIsValid] = useState<boolean>(true);
+  const [isValid, setIsValid] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('Toutes');
   const [sortBy, setSortBy] = useState<'Recent' | 'Candidates'>('Recent');
@@ -115,7 +115,7 @@ export const useEntrepriseOffers = () => {
       });
 
       if (res.ok) {
-        showToast(editingOfferId ? 'Offre modifiée avec succès' : 'Offre publiée avec succès', 'success');
+        showToast(editingOfferId ? 'Offre modifiée avec succès' : 'Offre enregistrée avec succès', 'success');
         fetchOffers();
         return true;
       } else {

@@ -1,6 +1,8 @@
 import withPWAInit from 'next-pwa';
 
 const withPWA = withPWAInit({
+  publicExcludes: ['!photos/**', '!earth*', '!nexus_dashboard_ui.png', '!casablanca.png'],
+  runtimeCaching: [{urlPattern: /\/_next\/static\//, handler: 'CacheFirst', options: {cacheName: 'assets'}}],
   dest: 'public',
   register: true,
   skipWaiting: true,
@@ -9,6 +11,8 @@ const withPWA = withPWAInit({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
+  experimental: { cpus: 2 },
   transpilePackages: ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing'],
   images: {
     remotePatterns: [
