@@ -38,8 +38,9 @@ class PublicCatalogSeeder extends Seeder
 
     public function run(): void
     {
-        $companies = collect(self::COMPANIES)->map(function (array [$name, $city], int $index) {
-            $email = sprintf('catalog-company-%02d@nexusintern.invalid', $index + 1);
+$companies = collect(self::COMPANIES)->map(function (array $item, int $index) {
+    [$name, $city] = $item;
+                $email = sprintf('catalog-company-%02d@nexusintern.invalid', $index + 1);
             $company = User::withTrashed()->firstOrNew(['email' => $email]);
 
             if (!$company->exists) {
