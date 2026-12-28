@@ -233,13 +233,14 @@ The frontend runs at `http://localhost:3001`. Keep OAuth credentials out of Git;
 
 #### Public demo catalogue in production
 
-When the database already contains users, `DatabaseSeeder` adds or refreshes only the sample public companies and offers, without resetting existing data or adding demo logins. Run the usual command:
+The API container runs pending migrations and then adds or refreshes only the sample public companies and offers each time it starts. This does not reset existing data or add demo logins. For a manual run, use:
 
 ```bash
-php artisan db:seed --force
+php artisan migrate --force
+php artisan db:seed --class=PublicCatalogSeeder --force
 ```
 
-On an empty database, the existing full demo seed still runs. The public catalogue seeder is repeatable.
+The public catalogue seeder is repeatable.
 
 ## 📚 Documentation
 
