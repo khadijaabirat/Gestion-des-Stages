@@ -28,3 +28,4 @@ RUN mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions 
     && php artisan storage:link \
     && ln -s /run/nexus/laravel.env .env \
     && chown -R www-data:www-data storage bootstrap/cache
+CMD ["sh", "docker/start.sh"]
