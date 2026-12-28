@@ -61,7 +61,7 @@ export default function Hero({ cityCount, count, featured }: HeroProps) {
           <em className="intro-glint">professionnelle.</em>
         </h1>
         <p className="hero-subtitle">
-          Décrochez le stage qui lancera votre carrière.
+          Connectez-vous aux meilleures entreprises et décrochez votre prochain stage.
         </p>
         <div className="intro-buttons">
           <MagneticButton onClick={() => router.push('/offres')} className="intro-primary group">

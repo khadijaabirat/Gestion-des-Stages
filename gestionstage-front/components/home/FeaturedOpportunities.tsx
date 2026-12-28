@@ -46,10 +46,6 @@ export default function FeaturedOpportunities({ offres: dynamicOffres, total = 0
         className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4"
       >
         <motion.div variants={itemVariants}>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 mb-4">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-xs font-bold tracking-wider text-primary uppercase">Flux en Direct</span>
-          </div>
           <h2 className="font-heading text-4xl md:text-5xl text-on-background mb-3 font-black tracking-tight">Opportunités <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Exclusives</span></h2>
           <p className="text-lg text-on-surface-variant max-w-xl">Découvrez les meilleures offres de stage du moment et postulez en un clic.</p>
         </motion.div>

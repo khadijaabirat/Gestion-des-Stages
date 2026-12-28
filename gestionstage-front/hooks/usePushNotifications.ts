@@ -39,9 +39,13 @@ export function usePushNotifications() {
       }
 
       const registration = await navigator.serviceWorker.ready;
-      
-      // We need a VAPID public key from backend (using a generic one for now, usually fetched from API)
-      const applicationServerKey = urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '');
+      const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (!vapidPublicKey) {
+        toast.error('Les notifications Web ne sont pas configurées sur cette plateforme.');
+        return;
+      }
+
+      const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
       
       const sub = await registration.pushManager.subscribe({
         userVisibleOnly: true,

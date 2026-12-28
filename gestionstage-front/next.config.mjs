@@ -1,7 +1,7 @@
 import withPWAInit from 'next-pwa';
 
 const withPWA = withPWAInit({
-  publicExcludes: ['!photos/**', '!earth*', '!nexus_dashboard_ui.png', '!casablanca.png'],
+  publicExcludes: ['!photos/**', '!earth*', '!nexus_dashboard_ui.png'],
   runtimeCaching: [{urlPattern: /\/_next\/static\//, handler: 'CacheFirst', options: {cacheName: 'assets'}}],
   dest: 'public',
   register: true,
