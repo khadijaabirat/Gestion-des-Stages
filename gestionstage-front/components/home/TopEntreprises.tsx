@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { Building2, Star, Trophy, Users, ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { Building2, Star, Users, ArrowUpRight, ShieldCheck } from 'lucide-react';
 
 export default function TopEntreprises({ entreprises }: { entreprises?: any[] }) {
   const reduced = useReducedMotion();
@@ -54,16 +54,6 @@ export default function TopEntreprises({ entreprises }: { entreprises?: any[] })
       
       {/* Header */}
       <div className="text-center max-w-3xl mx-auto mb-16">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-panel border border-primary/30 mb-6"
-        >
-          <Trophy className="w-4 h-4 text-primary" />
-          <span className="font-mono text-xs font-bold text-primary tracking-widest uppercase">Élite 2026</span>
-        </motion.div>
-        
         <motion.h2 
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}

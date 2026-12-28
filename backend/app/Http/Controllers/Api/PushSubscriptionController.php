@@ -40,6 +40,7 @@ class PushSubscriptionController extends Controller
         $request->validate(['endpoint' => 'required|string']);
 
         DB::table('push_subscriptions')
+            ->where('user_id', Auth::id())
             ->where('endpoint', $request->endpoint)
             ->delete();
 

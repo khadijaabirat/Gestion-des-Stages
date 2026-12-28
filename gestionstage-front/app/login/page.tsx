@@ -16,7 +16,11 @@ export default function AuthPage() {
     const query = new URLSearchParams(window.location.search);
     const id = query.get('offre');
     if (id && /^\d+$/.test(id)) setDestination('?offre=' + id);
-    if (query.has('error')) toast.error('La connexion a échoué. Vérifiez votre compte ou réessayez.');
+    if (query.get('error') === 'oauth_not_configured') {
+      toast.error('La connexion Google n’est pas encore configurée. Contactez l’administrateur.');
+    } else if (query.has('error')) {
+      toast.error('La connexion a échoué. Vérifiez votre compte ou réessayez.');
+    }
   }, []);
   const [role, setRole] = useState<UserRole>('student');
   const [showPassword, setShowPassword] = useState(false);
@@ -327,7 +331,7 @@ export default function AuthPage() {
             </motion.div>
           </form>
 
-          {/* Social Login (LinkedIn) */}
+          {/* Google sign-in */}
           <AnimatePresence mode="wait">
             {role === 'student' && process.env.NEXT_PUBLIC_GOOGLE_ENABLED === 'true' && (
               <motion.div

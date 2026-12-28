@@ -6,6 +6,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use NotificationChannels\WebPush\WebPushChannel;
+use NotificationChannels\WebPush\WebPushMessage;
 
 class EntrepriseValidatedNotification extends Notification
 {
@@ -26,7 +28,23 @@ class EntrepriseValidatedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        $channels = ['database'];
+
+        if (config('webpush.vapid.public_key') && config('webpush.vapid.private_key')) {
+            $channels[] = WebPushChannel::class;
+        }
+
+        return $channels;
+    }
+
+    public function toWebPush(object $notifiable, object $notification): WebPushMessage
+    {
+        return (new WebPushMessage)
+            ->title('Compte validé')
+            ->body('Félicitations, votre compte entreprise est validé !')
+            ->icon('/logo.png')
+            ->badge('/logo.png')
+            ->data(['url' => '/entreprise/dashboard']);
     }
 
     /**

@@ -7,6 +7,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use App\Models\Candidature;
+use NotificationChannels\WebPush\WebPushChannel;
+use NotificationChannels\WebPush\WebPushMessage;
 
 class CandidatureNotification extends Notification
 {
@@ -29,7 +31,28 @@ class CandidatureNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        $channels = ['mail', 'database'];
+
+        if (config('webpush.vapid.public_key') && config('webpush.vapid.private_key')) {
+            $channels[] = WebPushChannel::class;
+        }
+
+        return $channels;
+    }
+
+    public function toWebPush(object $notifiable, object $notification): WebPushMessage
+    {
+        $data = $this->toArray($notifiable);
+        $url = $this->typeAction === 'creation'
+            ? '/entreprise/candidates'
+            : '/etudiant/applications';
+
+        return (new WebPushMessage)
+            ->title($data['titre'])
+            ->body($data['message'])
+            ->icon('/logo.png')
+            ->badge('/logo.png')
+            ->data(['url' => $url]);
     }
 
     /**

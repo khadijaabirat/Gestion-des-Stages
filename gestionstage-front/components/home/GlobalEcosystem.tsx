@@ -24,17 +24,6 @@ export default function GlobalEcosystem() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-secondary/10 blur-[100px] rounded-full pointer-events-none -z-10" />
 
       <div className="text-center mb-16 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-variant/50 border border-outline-variant/30 backdrop-blur-md mb-6"
-        >
-          <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
-          <span className="text-sm font-bold tracking-wide uppercase text-on-surface-variant">Réseau International</span>
-        </motion.div>
-        
         <motion.h2
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}

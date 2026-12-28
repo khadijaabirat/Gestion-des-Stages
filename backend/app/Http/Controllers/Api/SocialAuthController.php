@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Laravel\Socialite\Facades\Socialite;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SocialAuthController extends Controller
@@ -19,7 +20,11 @@ class SocialAuthController extends Controller
     public function redirectToProvider($provider)
     {
         if (!in_array($provider, $this->supportedProviders)) {
-            return redirect(env('FRONTEND_URL', 'http://localhost:3000') . '/login?error=' . urlencode("Le fournisseur {$provider} n'est pas supporté."));
+            return redirect(env('FRONTEND_URL', 'http://localhost:3001') . '/login?error=' . urlencode("Le fournisseur {$provider} n'est pas supporté."));
+        }
+
+        if (!config("services.{$provider}.client_id") || !config("services.{$provider}.client_secret")) {
+            return redirect(env('FRONTEND_URL', 'http://localhost:3001').'/login?error=oauth_not_configured');
         }
 
         $driver = $provider === 'linkedin' ? 'linkedin-openid' : $provider;
@@ -39,7 +44,7 @@ class SocialAuthController extends Controller
     public function handleProviderCallback(Request $request, $provider)
     {
         if (!in_array($provider, $this->supportedProviders)) {
-            return redirect(env('FRONTEND_URL', 'http://localhost:3000') . '/login?error=' . urlencode("Le fournisseur {$provider} n'est pas supporté."));
+            return redirect(env('FRONTEND_URL', 'http://localhost:3001') . '/login?error=' . urlencode("Le fournisseur {$provider} n'est pas supporté."));
         }
 
         $driver = $provider === 'linkedin' ? 'linkedin-openid' : $provider;
@@ -51,7 +56,7 @@ class SocialAuthController extends Controller
             $user = User::where('email', $socialUser->getEmail())->first();
 
             if ($user?->is_blocked) {
-                return redirect(env('FRONTEND_URL', 'http://localhost:3000').'/login?error=blocked');
+                return redirect(env('FRONTEND_URL', 'http://localhost:3001').'/login?error=blocked');
             }
             if ($user) {
                 // If user exists, update their auth_provider and provider_id
@@ -82,13 +87,17 @@ class SocialAuthController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
             
-            return redirect(env('FRONTEND_URL', 'http://localhost:3000').'/'.$user->role.'/dashboard')
+            return redirect(env('FRONTEND_URL', 'http://localhost:3001').'/'.$user->role.'/dashboard')
                 ->cookie('userRole', $user->role, 120, '/', null, false, false)
                 ->cookie('userName', $user->nom, 120, '/', null, false, false);
 
-        } catch (\Exception $e) {
-            $providerName = ucfirst($provider);
-            return redirect(env('FRONTEND_URL', 'http://localhost:3000') . '/login?error=' . 'oauth');
+        } catch (\Throwable $e) {
+            Log::error('Social authentication callback failed.', [
+                'provider' => $provider,
+                'exception' => $e,
+            ]);
+
+            return redirect(env('FRONTEND_URL', 'http://localhost:3001').'/login?error=oauth');
         }
     }
 }

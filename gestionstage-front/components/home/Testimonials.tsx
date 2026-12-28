@@ -71,17 +71,6 @@ export default function Testimonials() {
 
       {/* Header */}
       <div className="testimonials-header text-center mb-5 md:mb-7 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-variant/50 border border-outline-variant/30 backdrop-blur-md mb-6"
-        >
-          <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse" />
-          <span className="text-sm font-bold tracking-wide uppercase text-on-surface-variant">Témoignages Vérifiés</span>
-        </motion.div>
-
         <motion.h2
           id="testimonials-title"
           initial={{ opacity: 0, y: 30 }}

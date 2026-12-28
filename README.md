@@ -216,6 +216,21 @@ npm start
 docker-compose up -d
 ```
 
+#### Google sign-in (local Docker)
+
+The Google button is enabled by default for student accounts. To complete OAuth:
+
+1. Create an OAuth 2.0 Client ID in Google Cloud and add this authorized redirect URI (replace `8000` if `NEXUS_API_PORT` is different in `.env`):
+   `http://localhost:8000/auth/google/callback`
+2. Put the credentials in the ignored local file `backend/docker.env`:
+   ```dotenv
+   GOOGLE_CLIENT_ID=your-client-id
+   GOOGLE_CLIENT_SECRET=your-client-secret
+   ```
+3. Start or refresh the services with `docker compose up -d --build web api`.
+
+The frontend runs at `http://localhost:3001`. Keep OAuth credentials out of Git; without them, the button remains visible and reports that Google sign-in is not configured.
+
 ## 📚 Documentation
 
 - [API Documentation](./docs/api/)

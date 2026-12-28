@@ -66,7 +66,22 @@ export function LandingMotion({ children }: { children: ReactNode }) {
   return (
     <ScrollContext.Provider value={navigate}>
       <main ref={page} className="landing flex-grow relative z-10">
-        <div className="landing-atmosphere" aria-hidden="true" />
+        <div className="landing-atmosphere" aria-hidden="true">
+          <div className="landing-stars">
+            <svg className="landing-constellation" viewBox="0 0 240 180" fill="none">
+              <path className="constellation-lines" d="M24 118 68 60 113 77 157 32 211 54 188 104 137 140 81 119 24 118Z" />
+              <circle cx="24" cy="118" r="1.8" />
+              <circle cx="68" cy="60" r="1.15" />
+              <circle cx="113" cy="77" r="2.35" />
+              <circle cx="157" cy="32" r="1.45" />
+              <circle cx="211" cy="54" r="1.85" />
+              <circle cx="188" cy="104" r="1.1" />
+              <circle cx="137" cy="140" r="1.65" />
+              <circle cx="81" cy="119" r="1.2" />
+            </svg>
+          </div>
+          <div className="landing-shooting-stars" />
+        </div>
         {children}
       </main>
     </ScrollContext.Provider>
