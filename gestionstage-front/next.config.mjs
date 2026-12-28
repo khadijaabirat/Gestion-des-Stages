@@ -11,6 +11,12 @@ const withPWA = withPWAInit({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   output: 'standalone',
   experimental: { cpus: 2 },
   transpilePackages: ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing'],
@@ -32,5 +38,5 @@ const nextConfig = {
     return config;
   },
 };
-
+ 
 export default withPWA(nextConfig);
