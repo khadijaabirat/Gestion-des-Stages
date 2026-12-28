@@ -23,7 +23,8 @@ class DatabaseSeeder extends Seeder
     {
         // This demo includes factory logins. Never mix them into an existing installation.
         if (User::withTrashed()->exists()) {
-            $this->command?->warn('Utilisateurs déjà présents, aucune donnée de démonstration ajoutée.');
+            $this->call(PublicCatalogSeeder::class);
+            $this->command?->warn('Utilisateurs déjà présents; catalogue public de démonstration ajouté ou actualisé.');
             return;
         }
 

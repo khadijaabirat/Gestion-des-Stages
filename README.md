@@ -231,6 +231,16 @@ The Google button is enabled by default for student accounts. To complete OAuth:
 
 The frontend runs at `http://localhost:3001`. Keep OAuth credentials out of Git; without them, the button remains visible and reports that Google sign-in is not configured.
 
+#### Public demo catalogue in production
+
+When the database already contains users, `DatabaseSeeder` adds or refreshes only the sample public companies and offers, without resetting existing data or adding demo logins. Run the usual command:
+
+```bash
+php artisan db:seed --force
+```
+
+On an empty database, the existing full demo seed still runs. The public catalogue seeder is repeatable.
+
 ## 📚 Documentation
 
 - [API Documentation](./docs/api/)
